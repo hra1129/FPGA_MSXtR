@@ -27,11 +27,12 @@
 #include <stdbool.h>
 
 typedef enum {
-	DISK_EMU_MODE_IMAGE = 0,		//	/DSK/2DD.DSK のセクターイメージ
+	DISK_EMU_MODE_IMAGE = 0,		//	/DSK/BOOT.INI の BOOT= で指定した DSK イメージ
 	DISK_EMU_MODE_DIRECT = 1,		//	SD カードのセクターを直接
 } disk_emu_mode_t;
 
-//	SD のマウント、イメージのオープン、24h によるメディア状態の設定を行う
+//	SD のマウント、/DSK/BOOT.INI による起動モードの決定、イメージのオープン、
+//	24h によるメディア状態の設定を行う
 //	MSX のリセットを解除する前に呼ぶこと
 void disk_emu_init( void );
 

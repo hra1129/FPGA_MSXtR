@@ -131,11 +131,11 @@ class DiskIf:
 
 
 class Machine:
-    def __init__(self):
+    def __init__(self, img=None):
         self.m = z80.Z80Machine()
         rom = open(ROM, "rb").read()
         self.m.set_memory_block(0x4000, rom[BANK * 0x4000:(BANK + 1) * 0x4000])
-        self.dif = DiskIf(open(DSK, "rb").read())
+        self.dif = DiskIf(img if img is not None else open(DSK, "rb").read())
         mem = self.m.memory
         mem[0xF34D] = SECBUF & 0xFF
         mem[0xF34E] = SECBUF >> 8
@@ -308,5 +308,67 @@ check("B=1 remaining", m.b == 1)
 print("DSKCHG (unchanged)")
 mc.call(SYM["DSKCHG_BODY"], a=0, bc=0x00F9, hl=DPB)
 check("B=01h", m.b == 0x01 and not cy(m))
+
+if VAR == "dos2":
+    # FAT16 kernel: C bit7 = 0 carries sector bits 16-23 (helper 3055h)
+    POFF, TOT = 135, 100000
+    fimg = bytearray((POFF + TOT) * 512)
+    pe = 0x1BE
+    fimg[pe + 4] = 0x06
+    fimg[pe + 8:pe + 12] = POFF.to_bytes(4, "little")
+    fimg[pe + 12:pe + 16] = TOT.to_bytes(4, "little")
+    fimg[510:512] = b"\x55\xAA"
+    bs = POFF * 512
+    fimg[bs:bs + 3] = b"\xEB\x3C\x90"
+    fimg[bs + 11:bs + 13] = (512).to_bytes(2, "little")
+    fimg[bs + 13] = 4
+    fimg[bs + 14:bs + 16] = (1).to_bytes(2, "little")
+    fimg[bs + 16] = 2
+    fimg[bs + 17:bs + 19] = (512).to_bytes(2, "little")
+    fimg[bs + 21] = 0xF8
+    fimg[bs + 22:bs + 24] = (98).to_bytes(2, "little")
+    fimg[bs + 32:bs + 36] = TOT.to_bytes(4, "little")
+    fimg[bs + 54:bs + 62] = b"FAT16   "
+    fimg[bs + 510:bs + 512] = b"\x55\xAA"
+    for n in (0xFFFF, 0x10000, 0x10005):
+        o = (POFF + n) * 512
+        fimg[o:o + 512] = bytes(((n >> 8) + i) & 0xFF for i in range(512))
+    mc = Machine(bytes(fimg))
+    m = mc.m
+    mc.call(SYM["INIENV_BODY"])
+    mc.call(SYM["DRIVES_BODY"], f=0x00)
+    phys = lambda n: bytes(mc.dif.img[(POFF + n) * 512:(POFF + n + 1) * 512])
+
+    print("FAT16: DSKIO read C=01h DE=0005h (sector 10005h)")
+    mc.dif.log.clear()
+    mc.call(SYM["DSKIO_BODY"], a=0, f=0, bc=0x0101, de=0x0005, hl=0x9000)
+    check("Cy=0", not cy(m))
+    check("FAT16 flag", m.memory[WA] & 4 == 4)
+    check("log", mc.dif.log[-1:] == [("RD", POFF + 0x10005)])
+    check("data", bytes(m.memory[0x9000:0x9200]) == phys(0x10005))
+    check("MEDIA = cached F8h", mc.dif.media == 0xF8)
+
+    print("FAT16: DSKIO read 2 sectors C=00h DE=FFFFh (crosses 64K)")
+    mc.dif.log.clear()
+    mc.call(SYM["DSKIO_BODY"], a=0, f=0, bc=0x0200, de=0xFFFF, hl=0x9000)
+    check("Cy=0", not cy(m))
+    check("log", mc.dif.log == [("RD", POFF + 0xFFFF), ("RD", POFF + 0x10000)])
+    check("data", bytes(m.memory[0x9000:0x9400]) == phys(0xFFFF) + phys(0x10000))
+
+    print("FAT16: DSKIO write C=01h DE=0005h")
+    m.set_memory_block(0xA000, pat[:512])
+    mc.dif.log.clear()
+    mc.call(SYM["DSKIO_BODY"], a=0, f=1, bc=0x0101, de=0x0005, hl=0xA000)
+    check("Cy=0", not cy(m))
+    check("log", mc.dif.log == [("WR", POFF + 0x10005)])
+    check("image updated", phys(0x10005) == pat[:512])
+    check("sector 5 untouched", phys(5) == bytes(512))
+
+    print("FAT16: DSKIO read C=F8h (media ID form) DE=0000h")
+    mc.dif.log.clear()
+    mc.call(SYM["DSKIO_BODY"], a=0, f=0, bc=0x01F8, de=0, hl=0x9000)
+    check("Cy=0", not cy(m))
+    check("log", mc.dif.log == [("RD", POFF)])
+    check("MEDIA = F8h", mc.dif.media == 0xF8)
 
 print("RESULT:", "PASS" if not fails else f"FAIL ({len(fails)})")

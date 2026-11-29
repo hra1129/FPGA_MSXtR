@@ -309,7 +309,7 @@ static void print_local_key_menu( void ) {
 	printf( "7: KOEI slot/RAM diagnostic\r\n" );
 	printf( "8: Slot trace dump\r\n" );
 	printf( "9: Slot trace clear/re-arm\r\n" );
-	printf( "D: Disk mode toggle (image /DSK/2DD.DSK <-> SD direct)\r\n" );
+	printf( "D: Disk mode toggle (BOOT.INI image <-> SD direct)\r\n" );
 	printf( "0: Help\r\n" );
 }
 

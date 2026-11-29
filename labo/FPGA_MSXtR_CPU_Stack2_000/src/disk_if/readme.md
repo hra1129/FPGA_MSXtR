@@ -29,7 +29,7 @@
 
 | Pico のモード | ドライブの中身 | セクター範囲 | ファイルシステム |
 |---|---|---|---|
-| DSK イメージモード | SD カード上の `/DSK/2DD.DSK` (720KB の 2DD イメージ) | 0〜1439 | FAT12 (2DD、メディア ID F9h) |
+| DSK イメージモード | SD カード上の DSK ファイル (`/DSK/BOOT.INI` で指定。例: 720KB の 2DD イメージ) | 0〜1439 | FAT12 (2DD、メディア ID F9h) |
 | SD 直接モード | SD カード全体 (セクター 0 = SD の物理セクター 0) | 0〜SD の容量 | FAT12 または FAT16。それ以外 (FAT32 など) のときはドライブが Not ready になる |
 
 - モードは Pico 側のキー操作で切り替わる。切り替えたときは「ディスク交換」として MSX に見える (§6)。
@@ -374,9 +374,9 @@ dif_dskchg:
 - **起動:** SD のマウントとモードの初期化が終わってから 24h で READY/WPROT を設定し、そのあとで MSX のリセットを解除する (DOS が起動したときに、すでに READY になっているようにする)。SD がなければ READY=0 にする。
 - **要求の処理:** DISK_REQ=1 なら、20h で内容を読む → READ なら SD から読んで 22h → WRITE なら 21h で受け取って SD に書く → 23h で完了を通知する。
 - **DSK イメージモード:**
-  - `/DSK/2DD.DSK` を開いたままにして、`f_lseek(sector × 512)` → `f_read` / `f_write` + `f_sync` (pico-sdk 同梱の FatFs は `FF_USE_FASTSEEK=0` なので fast seek は使わない。720KB ならクラスタチェーンが短いので十分速い)。
+  - 起動イメージを開いたままにして、`f_lseek(sector × 512)` → `f_read` / `f_write` + `f_sync` (pico-sdk 同梱の FatFs は `FF_USE_FASTSEEK=0` なので fast seek は使わない。720KB ならクラスタチェーンが短いので十分速い)。
   - ファイルが読み取り専用属性なら WPROT=1 にする。
-  - `/DSK/2DD.ERR` (1 セクター 1 バイト) は、マウント時に RAM へ読み込む。ファイルがなければ、全セクター 0 (エラーなし) とする。
+  - ERR ファイル (1 セクター 1 バイト) は、マウント時に RAM へ読み込む。ファイルがなければ、全セクター 0 (エラーなし) とする。
   - ERR の値が 0 以外のセクターの場合:
     - READ: データを返したうえで、ERROR=1、ERRCODE=その値にする。
     - WRITE: 書かずに、ERROR=1、ERRCODE=その値にする。
@@ -384,7 +384,8 @@ dif_dskchg:
 - **SD 直接モード:**
   - FatFs をアンマウントし、`disk_read` / `disk_write` で SD のセクターを直接読み書きする。
   - モードに入るときに MBR / ブートセクターを見て、FAT12/16 でなければ READY=0 にする。
-- **書き込み禁止:** 将来の SET ファイルの `protect` で WPROT=1 にする。当面の `/DSK/2DD.DSK` は書き込みを許可する (読み取り専用属性のときだけ WPROT=1)。
+- **起動モードの決定:** 起動時に `/DSK/BOOT.INI` を読む (`key=value`、`;` から行末はコメント)。`BOOT=` に DSK ファイルか SET ファイル (`/DSK/` からの相対パス) が書いてあり、そのファイルがあれば DSK イメージモード、それ以外は SD 直接モードで起動する。SET ファイルなら `disk1=名前[,protect]` のディスクで起動する。ERR ファイルは DSK ファイルの拡張子を `.ERR` に変えたもの。
+- **書き込み禁止:** SET ファイルの `disk1=` に `,protect` があるとき、またはファイルが読み取り専用属性のときに WPROT=1 にする。
 - **モード切り替え:** Pico のローカルメニューの D キーで切り替える。DISK_REQ=0 のときだけ切り替え、切り替えたら 24h (CHANGED=1) を送る。
 - **SD アクセスは 1 つのコアにまとめる** (FatFs はスレッドセーフではない)。Core 0 に集約し、SD のマウントも Core 0 の起動処理で行う。
 - 実装: `controller/FPGA_MSXtR_Stack_Controller_002/disk_emu.c` (fpga_io.c の `fpga_disk_*` が 20h〜24h)。

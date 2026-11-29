@@ -26,7 +26,7 @@
 ;   +14..+15 TOT16 (BPB +19)        +16..+19 TOT32 (BPB +32)
 ;   +20 PHYDRV (always 1 when present)
 ;   +21 WFLAG (DSKIO: 0=read, 1=write)
-;   +22..+23 unused
+;   +22 SHI (DSKIO: sector bits 16-23)  +23 DSKIO MEDIA register value
 ;=====================================================================
 
 R_STATUS  := 0x7FF2             ; read: STATUS / write: CMD
@@ -478,6 +478,9 @@ chg_err:
 ; dskio_body: DSKIO implementation.
 ; In: Cy = write, A = local drive (0/1 -> DRIVE 0), B = sectors,
 ;     C = media ID, DE = first logical sector, HL = transfer addr.
+;     The FAT16 kernel (helper 3055h) passes C = sector bits 16-23
+;     instead of the media ID on FAT16 volumes; media IDs are F0h-FFh,
+;     so C bit7 = 0 selects the 24-bit form (SHI:DE).
 ; Out: Cy=0 success (B = 0); Cy=1 + A = error code,
 ;      B = unprocessed sectors (including the failed one).
 ;---------------------------------------------------------------------
@@ -488,7 +491,7 @@ dskio_body:
         push    bc                      ; B = sectors, C = media ID
         push    af                      ; entry AF (drive + Cy)
         cp      a, 2
-        jr      nc, dio_bad
+        jp      nc, dio_bad
         call    WA_HELPER               ; IX = work area (A, BC, HL lost)
         pop     af                      ; A = drive, Cy = write
         pop     bc
@@ -511,23 +514,33 @@ endif
         jr      z, dio_err2
         ld      a, [ix+21]
         or      a, a
-        jr      z, dio_loop
+        jr      z, dio_setup
         ld      a, [R_STATUS]
         bit     3, a                    ; WPROT
         jr      nz, dio_err0
+dio_setup:
+        ld      a, c                    ; C bit7 = 0: FAT16 kernel passes
+        ld      [ix+22], a              ; sector bits 16-23 in C
+        ld      a, [ix+5]               ; (media = cached BPB media)
+        bit     7, c
+        jr      z, dio_shi
+        ld      [ix+22], 0              ; C = media ID (FAT12)
+        ld      a, c
+dio_shi:
+        ld      [ix+23], a              ; MEDIA value for the register
 dio_loop:
         xor     a, a
         ld      [R_DRIVE], a            ; DRIVE = 0
-        ld      a, c
-        ld      [R_MEDIA], a            ; MEDIA = entry media ID
-        ld      a, [ix+1]               ; SECTOR = POFF + DE (32-bit)
+        ld      a, [ix+23]
+        ld      [R_MEDIA], a
+        ld      a, [ix+1]               ; SECTOR = POFF + SHI:DE (32-bit)
         add     a, e
         ld      [R_SECTOR+0], a
         ld      a, [ix+2]
         adc     a, d
         ld      [R_SECTOR+1], a
         ld      a, [ix+3]
-        adc     a, 0
+        adc     a, [ix+22]
         ld      [R_SECTOR+2], a
         ld      a, [ix+4]
         adc     a, 0
@@ -542,6 +555,11 @@ dio_wr:
 dio_next:
         jr      c, dio_out              ; A = error, B = remaining
         inc     de
+        ld      a, d
+        or      a, e
+        jr      nz, dio_nc
+        inc     [ix+22]                 ; carry into sector bits 16-23
+dio_nc:
         djnz    dio_loop
         pop     ix
         or      a, a                    ; Cy=0
@@ -570,8 +588,10 @@ dio_bad:
 ; (HL)+1 from the cached real BPB (the stock media table is not
 ; used).  Fails (Cy=1) when: interface absent, drive invalid,
 ; media detection fails, requested media /= actual media,
-; FATSZ > 255, ROOTN > 255 (1-byte DPB fields), clusters > 65535,
-; or (DOS1 copy) the volume is FAT16.
+; FATSZ > 255 (1-byte DPB field), clusters > 65535,
+; or (DOS1 copy) the volume is FAT16.  ROOTN > 255 (FAT16 512) is
+; clamped to 255 in the 1-byte DPB field; the data start is still
+; computed from the real ROOTN.
 ;---------------------------------------------------------------------
 getdpb_body:
         push    ix
@@ -595,9 +615,6 @@ endif
         cp      a, [ix+5]               ; /= cached MEDIA ?
         jr      nz, gdp_fail2
         ld      a, [ix+13]              ; FATSZ high byte
-        or      a, a
-        jr      nz, gdp_fail2
-        ld      a, [ix+11]              ; ROOTN high byte
         or      a, a
         jr      nz, gdp_fail2
         pop     hl                      ; DPB address
@@ -634,7 +651,12 @@ endif
         ld      a, [ix+9]               ; +10 number of FATs
         ld      [de], a
         inc     de
-        ld      a, [ix+10]              ; +11 root entries (low)
+        ld      a, [ix+11]              ; +11 root entries (1 byte)
+        or      a, a
+        ld      a, [ix+10]
+        jr      z, gdp_rootn
+        ld      a, 0xFF                 ; > 255 (FAT16 512): clamp, the rest is unused
+gdp_rootn:
         ld      [de], a
         inc     de
         call    dpb_datastart           ; HL = data start, BC = root start

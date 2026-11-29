@@ -30,7 +30,7 @@ MENUキーはkeyboard matrixの転送先だけを切り替える。CPU/Picoの�
 7: KOEI slot/RAM diagnostic
 8: Slot trace dump
 9: Slot trace clear/re-arm
-D: Disk mode toggle (image /DSK/2DD.DSK <-> SD direct)
+D: Disk mode toggle (BOOT.INI image <-> SD direct)
 ```
 
 Pico-local modeで5キーを押すと、JIS1 `3441h` (漢) のD8=`A1h`/D9=`16h`に対応するSerialROM物理アドレス`0B420h`から32byteを読み、OpenMSXの漢字ROM配列と同じく先頭8byte/次の8byteを上半分の左右byte、その次の8byte/最後の8byteを下半分の左右byteとして、各8bitの0/1表記で16行表示する。この診断はPicoのSerialROM直接readを使用するため、CPUのD8h/D9hアクセス待ちや`msx_slot`のタイミングは経由しない。ROM内容・アドレスの確認用であり、CPU read timeoutの合否判定には使わない。
@@ -56,11 +56,23 @@ FPGA (`labo/FPGA_MSXtR_CPU_Stack2_000/src/slot_trace/slot_trace.v`) は、A8h書
 
 FPGA の disk_if (`labo/FPGA_MSXtR_CPU_Stack2_000/src/disk_if/readme.md`) の要求を `disk_emu.c` が処理する。SD のアクセスはすべて Core 0 で行う (Core 1 はキーボードの I2C だけ)。
 
-- 起動時: SD のマウントと `/DSK/2DD.DSK` のオープンを行い、24h で READY/WPROT を設定してから MSX のリセットを解除する。
+- 起動時: SD をマウントして `/DSK/BOOT.INI` を読み、起動モードを決めてから 24h で READY/WPROT を設定し、MSX のリセットを解除する。
+  - `BOOT=ファイル名` に DSK ファイルか SET ファイルを書くと、DSK イメージモードで起動する。ファイル名は `/DSK/` からの相対パス (`/` か `\` で始まれば SD のルートから)。
+  - BOOT.INI がない、`BOOT=` が空、指定のファイルがない、拡張子が DSK/SET 以外のときは SD 直接モードで起動する。
+  - 書式は 1 行 1 項目の `key=value`。`;` から行末まではコメント。key の大文字小文字は区別せず、知らない key は無視する。
+
+```
+; /DSK/BOOT.INI
+BOOT=GAME.SET     ; DSK ファイルを直接書いてもよい (BOOT=IMAGE.DSK)
+```
+
+  - SET ファイルは同じ書式で、`disk1=名前[,protect]` のディスクで起動する (名前は SET ファイルと同じフォルダからの相対パス、拡張子 `.DSK` は省略可)。`,protect` があれば WPROT=1。`title=` / `disks=` / `disk2=` 以降は今は使わない (ディスクの入れ替えは未対応)。
+  - ERR ファイルは、DSK ファイルの拡張子を `.ERR` に変えたもの (`GAME1.DSK` → `GAME1.ERR`)。
+- リセットボタン: モードと起動イメージはそのままで、SD をマウントし直してイメージを開き直す (BOOT.INI は読み直さない)。
 - 要求の検知: keyboard forwarding 中は 11h の応答 bit4、Pico-local mode 中は 05h の応答 bit3 (DISK_REQ) を 2ms ごとに見る。1 なら 20h → (READ: SD から読んで 22h / WRITE: 21h で受け取って SD に書く) → 23h。
-- DSK イメージモード (起動時の既定): `/DSK/2DD.DSK` を開いたままにして `f_lseek` → `f_read` / `f_write` + `f_sync`。読み取り専用属性のファイルは WPROT=1。`/DSK/2DD.ERR` (1 セクター 1 バイト = DSKIO エラーコード) はマウント時に RAM に読む (最大 2880 セクター分)。ファイルがなければ全セクターエラーなし。flashrom の更新などで再マウントされて FIL が無効になったら、1 回だけ開き直す。
-- SD 直接モード: FatFs をアンマウントし、`disk_read` / `disk_write` で SD のセクターを直接読み書きする。先頭 (パーティションなし) または MBR の最初のパーティションのブートセクターが FAT12/16 でなければ READY=0。
-- Dキー (Pico-local mode): DISK_REQ=0 のときだけモードを切り替え、24h で CHANGED=1 を送る。
+- DSK イメージモード: 起動イメージを開いたままにして `f_lseek` → `f_read` / `f_write` + `f_sync`。読み取り専用属性のファイルは WPROT=1。ERR ファイル (1 セクター 1 バイト = DSKIO エラーコード) はマウント時に RAM に読む (最大 2880 セクター分)。ファイルがなければ全セクターエラーなし。flashrom の更新などで再マウントされて FIL が無効になったら、1 回だけ開き直す。
+- SD 直接モード: FatFs をアンマウントし、`disk_read` / `disk_write` で SD のセクターを直接読み書きする。先頭 (パーティションなし) または MBR の最初のパーティションのブートセクターが FAT12/16 でなければ READY=0。パーティションの開始 LBA はディスク ROM のドライバーが足すので、Pico は SD の物理セクター番号のまま扱う。
+- Dキー (Pico-local mode): DISK_REQ=0 のときだけモードを切り替え、24h で CHANGED=1 を送る。起動イメージが決まっていなければ、イメージモードに入るときに BOOT.INI を読み直す (それでもなければ READY=0)。
 - FatFs は pico-sdk 同梱 (tinyusb) の ffconf.h を使っており `FF_USE_FASTSEEK=0` なので、fast seek は使っていない。
 
 ## BIOS / ExtROM更新

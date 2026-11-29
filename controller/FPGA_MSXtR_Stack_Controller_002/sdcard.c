@@ -387,7 +387,7 @@ DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff) {
             } else {
                 uint32_t csize = ((uint32_t)(csd[6] & 0x03) << 10) | ((uint32_t)csd[7] << 2) | ((csd[8] & 0xc0) >> 6);
                 uint32_t n = (uint32_t)(csd[5] & 0x0f) + ((uint32_t)(csd[10] & 0x80) >> 7) + ((uint32_t)(csd[9] & 0x03) << 1) + 2u;
-                *(DWORD *)buff = csize << (n - 9u);
+                *(DWORD *)buff = (csize + 1u) << (n - 9u);
             }
             sd_deselect_card();
             return RES_OK;

@@ -68,6 +68,44 @@ def assemble(variant):
 	return data
 
 
+# DOS2 kernel (bank 0) patch: 51A9h "CALL 5243h" checks for "VOL_ID" at
+# boot sector +20h and otherwise switches to Z80 + DOS1 mode.  A PC
+# formatted FAT16 volume has TotSec32 there, so it always ended up in
+# Disk BASIC 1.0.  The hook (in the unused C9 fill after "VOL_ID") also
+# accepts "FAT16" at +36h; then it returns straight to 4AEBh without
+# running the (absent) boot code, and 4B0Dh loads \MSXDOS2.SYS by itself.
+KERNEL_HOOK = 0x5260
+KERNEL_PATCHES = [
+	(0x51A9, bytes.fromhex("cd4352"), bytes.fromhex("cd6052")),
+	(KERNEL_HOOK, bytes([0xC9] * 27), bytes.fromhex(
+		"cd4352"		# CALL 5243h       ; "VOL_ID" ?
+		"c8"			# RET  Z
+		"2136c0"		# LD   HL,0C036h
+		"117552"		# LD   DE,5275h
+		"0605"			# LD   B,5
+		"1a"			# LD   A,(DE)
+		"be"			# CP   (HL)
+		"c0"			# RET  NZ          ; -> DOS1 mode
+		"23"			# INC  HL
+		"13"			# INC  DE
+		"10f9"			# DJNZ $-5
+		"e1"			# POP  HL          ; drop 51ACh
+		"c9"			# RET              ; -> 4AEBh
+	) + b"FAT16" + bytes([0xC9])),
+]
+
+
+def patch_kernel(rom):
+	for addr, orig, new in KERNEL_PATCHES:
+		offset = addr - 0x4000
+		cur = bytes(rom[offset:offset + len(orig)])
+		if cur == new:
+			continue
+		if cur != orig:
+			sys.exit(f"kernel patch {addr:04X}h: unexpected bytes {cur.hex()}")
+		rom[offset:offset + len(new)] = new
+	print("kernel: FAT16 boot patch applied")
+
 def main():
 	rom = bytearray(ROM.read_bytes())
 	if len(rom) != 0x10000:
@@ -77,6 +115,7 @@ def main():
 		offset = variant["bank"] * 0x4000 + variant["defines"]["A_REGION"] - 0x4000
 		rom[offset:offset + len(data)] = data
 		print(f"{variant['name']}: {len(data)} bytes at file offset {offset:#07x}")
+	patch_kernel(rom)
 	ROM.write_bytes(rom)
 	print(f"wrote {ROM} (md5 {hashlib.md5(rom).hexdigest()})")
 
