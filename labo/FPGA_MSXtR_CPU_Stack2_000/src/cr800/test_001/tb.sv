@@ -150,19 +150,25 @@ module tb;
 		if( accesses != 1 ) $fatal(1, "same-line cache hit missed");
 		if( debug_hit_count != 32'd1 || debug_miss_count != 32'd1 ) $fatal(1, "hit counter did not advance");
 		write_byte(22'd3, 8'hA5);
+		if( !u_cache.ff_post_busy ) $fatal(1, "write was not posted");
+		wait( !u_cache.ff_post_busy );
 		if( accesses != 2 || memory[3] != 8'hA5 ) $fatal(1, "write-through failed");
 		read_byte(22'd3, 8'hA5);
 		if( accesses != 2 ) $fatal(1, "write hit invalidated cache");
-		@( negedge clk );
+		//	ポステッドライト直後の CPU 切替でも書き込みは完了する
+		write_byte(22'd4, 8'h99);
 		r800_active = 1'b0;
+		wait( !u_cache.ff_post_busy );
+		if( accesses != 3 || memory[4] != 8'h99 ) $fatal(1, "posted write lost on owner change");
 		repeat(2) @( posedge clk );
 		write_byte(22'd3, 8'h5A);
-		if( accesses != 3 ) $fatal(1, "Z80/Pico bypass failed");
+		if( accesses != 4 ) $fatal(1, "Z80/Pico bypass failed");
 		@( negedge clk );
 		r800_active = 1'b1;
 		read_byte(22'd3, 8'h5A);
-		if( accesses != 4 ) $fatal(1, "cache not invalidated after owner change");
+		if( accesses != 5 ) $fatal(1, "cache not invalidated after owner change");
 		write_byte(22'd120, 8'hC3);
+		wait( !u_cache.ff_post_busy );
 		previous_accesses = accesses;
 		read_byte(22'd120, 8'hC3);
 		if( accesses != previous_accesses + 1 ) $fatal(1, "write miss unexpectedly allocated a line");
@@ -183,7 +189,7 @@ module tb;
 		previous_accesses = accesses;
 		read_byte(22'd8192, 8'h84);
 		if( accesses != previous_accesses ) $fatal(1, "replacement line did not hit");
-		$display("PASS: line fill, hit, write-through, bypass and invalidation");
+		$display("PASS: line fill, hit, posted write-through, bypass and invalidation");
 		$finish;
 	end
 endmodule

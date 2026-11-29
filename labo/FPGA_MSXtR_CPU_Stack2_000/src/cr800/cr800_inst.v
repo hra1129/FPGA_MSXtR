@@ -568,15 +568,18 @@ module cr800_inst #(
 						ff_rd_n <= 1'b0;
 					end
 				end
-				if( ff_slot_cnt == 6'd7 && ff_cyc_write ) begin
+				if( ff_slot_cnt == 6'd6 && ff_cyc_write ) begin
 					ff_wr_n <= 1'b0;
+				end
+				if( ff_slot_cnt == 6'd24 ) begin
+					//	/WR は /MREQ(SLTSL) より 1clk 先に解除する (/WR 立ち上がりでラッチするカートリッジ向け)
+					ff_wr_n <= 1'b1;
 				end
 				if( ff_slot_cnt == 6'd25 ) begin
 					//	読み出しデータは同じタイミングで ff_bus_rdata へラッチされる
 					ff_m1_n <= 1'b1;
 					ff_merq_n <= 1'b1;
 					ff_rd_n <= 1'b1;
-					ff_wr_n <= 1'b1;
 					if( !ff_cyc_write ) begin
 						ff_wait_n_i <= 1'b1;
 						ff_cyc_state <= CY_IDLE;

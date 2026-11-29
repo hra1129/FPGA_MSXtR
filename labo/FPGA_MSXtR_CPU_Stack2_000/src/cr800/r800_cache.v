@@ -82,6 +82,8 @@ module r800_cache #(
 	reg		[ 1:0]					ff_victim;
 	reg		[ 7:0]					ff_read_data;
 	reg								ff_active_d;
+	reg								ff_post_busy;
+	wire							w_active;
 	reg		[31:0]					ff_hit_count;
 	reg		[31:0]					ff_miss_count;
 	reg		[31:0]					ff_fill_wait_cycles;
@@ -114,6 +116,8 @@ module r800_cache #(
 	integer							set_index;
 	genvar							way;
 
+	//	ポステッドライト中は CPU 切替後も SSRAM 書き込み完了まで R800 側の制御を保持する
+	assign w_active			= r800_active || ff_post_busy;
 	assign w_fill_last		= ff_state == c_fill_data && sram_burst_rdata_en;
 	assign w_update_hit		= ff_state == c_write_wait && sram_ready && ff_lookup_valid[ff_victim] &&
 								w_lookup_line[ff_victim][63+c_tag_bits:64] == w_tag;
@@ -188,7 +192,7 @@ module r800_cache #(
 			ff_miss_count			<= 32'd0;
 			ff_fill_wait_cycles		<= 32'd0;
 		end
-		else if( r800_active ) begin
+		else if( w_active ) begin
 			if( ff_state == c_check && !ff_write ) begin
 				if( w_hit_any ) begin
 					 ff_hit_count	<= ff_hit_count + 32'd1;
@@ -203,24 +207,28 @@ module r800_cache #(
 		end
 	end
 
-	assign bus_ready		= !r800_active ? sram_ready : (!ff_valid_clear_active && ff_state == c_response);
-	assign bus_rdata		= !r800_active ? sram_rdata : ff_read_data;
-	assign bus_rdata_en		= !r800_active ? sram_rdata_en :
+	//	ライトは c_check で受理して即応答し、SSRAM への書き込みはバックグラウンドで行う
+	assign bus_ready		= !w_active ? sram_ready :
+								(!ff_valid_clear_active && r800_active &&
+								 (ff_state == c_response || (ff_state == c_check && ff_write)));
+	assign bus_rdata		= !w_active ? sram_rdata : ff_read_data;
+	assign bus_rdata_en		= !w_active ? sram_rdata_en :
 											(!ff_valid_clear_active && ff_state == c_response && !ff_write);
-	assign sram_cs			= !r800_active ? bus_cs :
-										(!ff_valid_clear_active && bus_cs && (ff_state == c_write_issue || ff_state == c_fill_issue));
-	assign sram_address		= !r800_active ? bus_address :
+	assign sram_cs			= !w_active ? bus_cs :
+										(!ff_valid_clear_active && (ff_state == c_write_issue || ff_state == c_fill_issue));
+	assign sram_address		= !w_active ? bus_address :
 							  ff_write     ? ff_address : { ff_address[21:3], 3'd0 };
-	assign sram_write		= !r800_active ? bus_write : ff_write;
-	assign sram_burst		= r800_active && !ff_valid_clear_active && ff_state == c_fill_issue;
-	assign sram_valid		= !r800_active ? bus_valid :
+	assign sram_write		= !w_active ? bus_write : ff_write;
+	assign sram_burst		= w_active && !ff_valid_clear_active && ff_state == c_fill_issue;
+	assign sram_valid		= !w_active ? bus_valid :
 								(!ff_valid_clear_active && (ff_state == c_write_issue || ff_state == c_fill_issue));
-	assign sram_wdata		= !r800_active ? bus_wdata : ff_wdata;
+	assign sram_wdata		= !w_active ? bus_wdata : ff_wdata;
 
 	always @( posedge clk ) begin
 		if( !reset_n ) begin
 			ff_state			<= c_idle;
 			ff_active_d			<= 1'b0;
+			ff_post_busy		<= 1'b0;
 			ff_address			<= 22'd0;
 			ff_wdata			<= 8'd0;
 			ff_write			<= 1'b0;
@@ -234,7 +242,7 @@ module r800_cache #(
 			end
 		end
 		else begin
-			ff_active_d			<= r800_active;
+			ff_active_d			<= w_active;
 			if( ff_valid_clear_active ) begin
 				ff_state <= c_idle;
 				if( ff_valid_clear_row == c_valid_rows - 1 ) begin
@@ -245,15 +253,15 @@ module r800_cache #(
 					ff_valid_clear_row <= ff_valid_clear_row + 1'b1;
 				end
 			end
-			else if( ff_active_d && !r800_active ) begin
+			else if( ff_active_d && !w_active ) begin
 				ff_state			<= c_idle;
 				ff_valid_clear_active <= 1'b1;
 				ff_valid_clear_row <= {c_valid_row_bits{1'b0}};
 			end
-			else if( r800_active ) begin
+			else if( w_active ) begin
 				case( ff_state )
 				c_idle: begin
-					if( bus_cs && bus_valid ) begin
+					if( r800_active && bus_cs && bus_valid ) begin
 						ff_address		<= bus_address;
 						ff_wdata		<= bus_wdata;
 						ff_write		<= bus_write;
@@ -270,6 +278,7 @@ module r800_cache #(
 					end
 					if( ff_write ) begin
 						ff_victim			<= w_hit_way;
+						ff_post_busy		<= 1'b1;
 						ff_state			<= c_write_issue;
 					end
 					else if( w_hit_any ) begin
@@ -288,7 +297,9 @@ module r800_cache #(
 				end
 				c_write_wait: begin
 					if( sram_ready ) begin
-						ff_state			<= c_response;
+						//	応答は c_check で済んでおり、要求も取り下げ済みなので直接 c_idle へ戻る
+						ff_post_busy		<= 1'b0;
+						ff_state			<= c_idle;
 					end
 				end
 				c_fill_issue: begin

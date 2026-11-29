@@ -1,5 +1,5 @@
 # vsim -c -t 1ps -l log_rom_mode.txt tb "+rom_mode" -do "run -all; quit -f" 
-# Start time: 19:17:05 on Nov 24,2026
+# Start time: 19:19:02 on Nov 29,2026
 # Loading sv_std.std
 # Loading work.tb
 # Loading work.fpga_msxtr_cpu_stack2
@@ -28,7 +28,7 @@
 # Loading work.msx_slot
 # Loading work.address_decode
 # Loading work.dos_mapper
-# Loading work.fdc8566
+# Loading work.disk_if
 # Loading work.secondary_slot
 # Loading work.ip_spi_rom
 # Loading work.ip_kanji_rom
@@ -42,12 +42,12 @@
 # Loading work.dummy_ssg
 # Loading work.ssram_test_model
 # Loading work.r800_cache_ram
-# ** Warning: (vsim-2685) [TFMPC] - Too few port connections for 'u_controller_spi'.  Expected 58, found 57.
-#    Time: 0 ps  Iteration: 0  Instance: /tb/u_dut/u_controller_spi File: ../FPGA_MSXtR_CPU_Stack2.v Line: 637
-# ** Warning: (vsim-3722) ../FPGA_MSXtR_CPU_Stack2.v(637): [TFMPC] - Missing connection for port 'vdp_log_read_a'.
+# ** Warning: (vsim-2685) [TFMPC] - Too few port connections for 'u_controller_spi'.  Expected 75, found 74.
+#    Time: 0 ps  Iteration: 0  Instance: /tb/u_dut/u_controller_spi File: ../FPGA_MSXtR_CPU_Stack2.v Line: 649
+# ** Warning: (vsim-3722) ../FPGA_MSXtR_CPU_Stack2.v(649): [TFMPC] - Missing connection for port 'vdp_log_read_a'.
 # ** Warning: (vsim-2685) [TFMPC] - Too few port connections for 'u_z80'.  Expected 27, found 26.
-#    Time: 0 ps  Iteration: 0  Instance: /tb/u_dut/u_z80 File: ../FPGA_MSXtR_CPU_Stack2.v Line: 738
-# ** Warning: (vsim-3722) ../FPGA_MSXtR_CPU_Stack2.v(738): [TFMPC] - Missing connection for port 'debug_sp'.
+#    Time: 0 ps  Iteration: 0  Instance: /tb/u_dut/u_z80 File: ../FPGA_MSXtR_CPU_Stack2.v Line: 767
+# ** Warning: (vsim-3722) ../FPGA_MSXtR_CPU_Stack2.v(767): [TFMPC] - Missing connection for port 'debug_sp'.
 # run -all
 # test_007: SLOT#1 =      built-in ROM1 (ASCII8K)
 # [SRAM Model] EQIO command (0x38) received. Entering Quad I/O mode.
@@ -85,9 +85,9 @@
 # [SRAM Model] Write: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003cb8 data=0x00
 # [SRAM Model] Write: addr=0x003cb1 data=0x02
-# [CPU_SEL] 1 -> 0 Z80_PC=0022 R800_PC=04b9 F3=01 at 795862000
-# [F3] 02 cpu_sel=0 Z80_PC=0026 R800_PC=04b9 at 800681000
-# [F3] 10 cpu_sel=0 Z80_PC=4014 R800_PC=04b9 at 809341000
+# [CPU_SEL] 1 -> 0 Z80_PC=0022 R800_PC=04b9 F3=01 at 788785000
+# [F3] 02 cpu_sel=0 Z80_PC=0026 R800_PC=04b9 at 793697000
+# [F3] 10 cpu_sel=0 Z80_PC=4014 R800_PC=04b9 at 802357000
 # [SRAM Model] Write: addr=0x000000 data=0x03
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x23
@@ -121,14 +121,14 @@
 # [SRAM Model] Write: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003cb2 data=0x00
 # [SRAM Model] Write: addr=0x003cb1 data=0x80
-# [CPU_SEL] 0 -> 1 Z80_PC=04b7 R800_PC=04b9 F3=10 at 968297000
+# [CPU_SEL] 0 -> 1 Z80_PC=04b7 R800_PC=04b9 F3=10 at 961313000
 # [SRAM Model] Read complete: addr=0x004000 data=0x00
 # [SRAM Model] Read complete: addr=0x002ff0 data=0x00
 # [SRAM Model] Read complete: addr=0x002ff8 data=0x00
 # [SRAM Model] Read complete: addr=0x003000 data=0x00
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x27
-# [F3] 20 cpu_sel=1 Z80_PC=04b7 R800_PC=402e at 1016416000
+# [F3] 20 cpu_sel=1 Z80_PC=04b7 R800_PC=402e at 997606000
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x31
 # [SRAM Model] Write: addr=0x002ffd data=0x40
@@ -751,7 +751,7 @@
 # [SRAM Model] Write: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003cb8 data=0x00
 # [SRAM Model] Write: addr=0x003cb1 data=0x02
-# [CPU_SEL] 1 -> 0 Z80_PC=04b7 R800_PC=04b9 F3=20 at 14199298000
+# [CPU_SEL] 1 -> 0 Z80_PC=04b7 R800_PC=04b9 F3=20 at 8400297000
 # [SRAM Model] Read complete: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003fff data=0x00
 # [SRAM Model] Read complete: addr=0x002fe9 data=0x00
@@ -782,7 +782,7 @@
 # [SRAM Model] Write: addr=0x002ffe data=0x3a
 # [SRAM Model] Read complete: addr=0x002fff data=0x40
 # [SRAM Model] Read complete: addr=0x003000 data=0x00
-# [F3] 30 cpu_sel=0 Z80_PC=4041 R800_PC=04b9 at 14289578000
+# [F3] 30 cpu_sel=0 Z80_PC=4041 R800_PC=04b9 at 8490623000
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x44
 # [SRAM Model] Write: addr=0x002ffd data=0x40
@@ -1693,14 +1693,14 @@
 # [SRAM Model] Write: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003cb2 data=0x00
 # [SRAM Model] Write: addr=0x003cb1 data=0x80
-# [CPU_SEL] 0 -> 1 Z80_PC=04b7 R800_PC=04b9 F3=30 at 27490176000
+# [CPU_SEL] 0 -> 1 Z80_PC=04b7 R800_PC=04b9 F3=30 at 21691221000
 # [SRAM Model] Read complete: addr=0x004000 data=0x00
 # [SRAM Model] Read complete: addr=0x002ff0 data=0x00
 # [SRAM Model] Read complete: addr=0x002ff8 data=0x05
 # [SRAM Model] Read complete: addr=0x003000 data=0x00
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x27
-# [F3] 20 cpu_sel=1 Z80_PC=04b7 R800_PC=402e at 27538296000
+# [F3] 20 cpu_sel=1 Z80_PC=04b7 R800_PC=402e at 21727515000
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x31
 # [SRAM Model] Write: addr=0x002ffd data=0x40
@@ -2323,7 +2323,7 @@
 # [SRAM Model] Write: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003cb8 data=0x00
 # [SRAM Model] Write: addr=0x003cb1 data=0x02
-# [CPU_SEL] 1 -> 0 Z80_PC=04b7 R800_PC=04b9 F3=20 at 40721178000
+# [CPU_SEL] 1 -> 0 Z80_PC=04b7 R800_PC=04b9 F3=20 at 29129647000
 # [SRAM Model] Read complete: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003fff data=0x00
 # [SRAM Model] Read complete: addr=0x002fe9 data=0x00
@@ -2354,7 +2354,7 @@
 # [SRAM Model] Write: addr=0x002ffe data=0x3a
 # [SRAM Model] Read complete: addr=0x002fff data=0x40
 # [SRAM Model] Read complete: addr=0x003000 data=0x00
-# [F3] 30 cpu_sel=0 Z80_PC=4041 R800_PC=04b9 at 40811458000
+# [F3] 30 cpu_sel=0 Z80_PC=4041 R800_PC=04b9 at 29219973000
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x44
 # [SRAM Model] Write: addr=0x002ffd data=0x40
@@ -3265,14 +3265,14 @@
 # [SRAM Model] Write: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003cb2 data=0x00
 # [SRAM Model] Write: addr=0x003cb1 data=0x80
-# [CPU_SEL] 0 -> 1 Z80_PC=04b7 R800_PC=04b9 F3=30 at 54012056000
+# [CPU_SEL] 0 -> 1 Z80_PC=04b7 R800_PC=04b9 F3=30 at 42420572000
 # [SRAM Model] Read complete: addr=0x004000 data=0x00
 # [SRAM Model] Read complete: addr=0x002ff0 data=0x00
 # [SRAM Model] Read complete: addr=0x002ff8 data=0x05
 # [SRAM Model] Read complete: addr=0x003000 data=0x00
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x27
-# [F3] 20 cpu_sel=1 Z80_PC=04b7 R800_PC=402e at 54060176000
+# [F3] 20 cpu_sel=1 Z80_PC=04b7 R800_PC=402e at 42456865000
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x31
 # [SRAM Model] Write: addr=0x002ffd data=0x40
@@ -3895,7 +3895,7 @@
 # [SRAM Model] Write: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003cb8 data=0x00
 # [SRAM Model] Write: addr=0x003cb1 data=0x02
-# [CPU_SEL] 1 -> 0 Z80_PC=04b7 R800_PC=04b9 F3=20 at 67243058000
+# [CPU_SEL] 1 -> 0 Z80_PC=04b7 R800_PC=04b9 F3=20 at 49860115000
 # [SRAM Model] Read complete: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003fff data=0x00
 # [SRAM Model] Read complete: addr=0x002fe9 data=0x00
@@ -3926,7 +3926,7 @@
 # [SRAM Model] Write: addr=0x002ffe data=0x3a
 # [SRAM Model] Read complete: addr=0x002fff data=0x40
 # [SRAM Model] Read complete: addr=0x003000 data=0x00
-# [F3] 30 cpu_sel=0 Z80_PC=4041 R800_PC=04b9 at 67333338000
+# [F3] 30 cpu_sel=0 Z80_PC=4041 R800_PC=04b9 at 49950441000
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x44
 # [SRAM Model] Write: addr=0x002ffd data=0x40
@@ -4805,9 +4805,9 @@
 # [SRAM Model] Read complete: addr=0x003000 data=0x00
 # [SRAM Model] Read complete: addr=0x000001 data=0x00
 # [SRAM Model] Write: addr=0x000000 data=0x00
-# [F3] a5 cpu_sel=0 Z80_PC=404e R800_PC=04b9 at 80391462000
+# [F3] a5 cpu_sel=0 Z80_PC=404e R800_PC=04b9 at 63008565000
 # RESULT: OK switches=8
 # ** Note: $finish    : tb.sv(262)
-#    Time: 80391997560 ps  Iteration: 1  Instance: /tb
-# End time: 19:20:22 on Nov 24,2026, Elapsed time: 0:03:17
+#    Time: 63009100920 ps  Iteration: 1  Instance: /tb
+# End time: 19:21:27 on Nov 29,2026, Elapsed time: 0:02:25
 # Errors: 0, Warnings: 4
