@@ -334,12 +334,29 @@ module cr800_inst #(
 	reg		[7:0]		ff_bus_rdata;
 	reg		[7:0]		ff_bus_wdata;
 	reg					ff_got_rdata;
+	reg					ff_got_ready;		//	書き込みが内部デバイスに受理済み
+	reg					ff_bus_issued;		//	このマシンサイクルで bus_valid を発行済み
+	wire				w_int_done;
+	wire				w_issue_read;
+	wire				w_issue;
 	wire	[7:0]		w_bus_wdata;
 	wire w_kanji_io;
 	assign w_kanji_io = ff_cyc_io && !ff_cyc_m1 && ff_bus_address[7:2] == 6'b110110;
 
 	//	内部I/Oデバイスが応答した場合の短縮終了条件 (外部I/Oは応答が無いのでZ80速度のまま)
 	assign w_io_early_done = ff_cyc_io && !ff_cyc_m1 && ( bus_rdata_en || (ff_cyc_write && ff_bus_valid && bus_ready) );
+
+	//	内部デバイスのメモリアクセス完了 (応答が CLASSIFY 中に来た場合も含む)
+	assign w_int_done = ff_cyc_write ? ( (ff_bus_valid && bus_ready) || ff_got_ready ) :
+									   ( bus_rdata_en || ff_got_rdata );
+
+	//	メモリ読み出しは T1 で bus_valid を発行する (デコードは全て組み合わせ回路で、アドレスと同時に有効)
+	//	メモリ書き込みは書き込みデータが確定する CLASSIFY1、I/O は従来どおり CLASSIFY2 で発行する
+	assign w_issue_read = ff_cyc_state == CY_IDLE && w_cycle_start && w_has_access &&
+						  !w_iorq && !w_write && !( ff_refresh_pending && !w_m1_n );
+	assign w_issue = w_issue_read || ( !ff_bus_issued && (
+						( ff_cyc_state == CY_CLASSIFY1 && !ff_cyc_io ) ||
+						( ff_cyc_state == CY_CLASSIFY2 &&  ff_cyc_io ) ) );
 
 	//	SLOT#1/#2 メモリサイクル開始条件: 7.16MHz 境界、かつ前回開始から 36clk(6クロック) 以上
 	wire w_slot_start;
@@ -449,6 +466,11 @@ module cr800_inst #(
 					ff_cyc_state	<= CY_FLASH;
 					ff_flash_cnt	<= 4'd0;
 				end
+				else if( w_int_done ) begin
+					//	内部デバイス (キャッシュヒット等) が既に応答済み
+					ff_wait_n_i		<= 1'b1;
+					ff_cyc_state	<= CY_IDLE;
+				end
 				else begin
 					ff_cyc_state	<= CY_INTERNAL;
 					ff_int_timeout	<= 7'd0;
@@ -458,12 +480,12 @@ module cr800_inst #(
 				//	内部デバイス: ハンドシェイク完了で即終了 (非実装アドレスはタイムアウト)
 				ff_int_timeout	<= ff_int_timeout + 7'd1;
 				if( ff_cyc_write ) begin
-					if( (ff_bus_valid && bus_ready) || (ff_int_timeout == 7'd127 && !ssram_access && !w_kanji_io) ) begin
+					if( w_int_done || (ff_int_timeout == 7'd127 && !ssram_access && !w_kanji_io) ) begin
 						ff_wait_n_i		<= 1'b1;
 						ff_cyc_state	<= CY_IDLE;
 					end
 				end
-				else if( bus_rdata_en || (ff_int_timeout == 7'd127 && !ssram_access && !w_kanji_io) ) begin
+				else if( w_int_done || (ff_int_timeout == 7'd127 && !ssram_access && !w_kanji_io) ) begin
 					ff_wait_n_i		<= 1'b1;
 					ff_cyc_state	<= CY_IDLE;
 				end
@@ -471,7 +493,7 @@ module cr800_inst #(
 			CY_FLASH: begin
 				//	オンボードFlashROM: /RD(/WR) を 6clk(約140ns) 確保する短縮波形
 				ff_flash_cnt	<= ff_flash_cnt + 4'd1;
-				if( bus_rdata_en && !ff_cyc_write ) begin
+				if( (bus_rdata_en || ff_got_rdata) && !ff_cyc_write ) begin
 					//	内部デバイス(BootROM等)が先に応答した場合は短縮終了
 					ff_merq_n		<= 1'b1;
 					ff_rd_n			<= 1'b1;
@@ -760,24 +782,33 @@ module cr800_inst #(
 			ff_bus_io		<= 1'b0;
 			ff_bus_write	<= 1'b0;
 			ff_bus_wdata	<= 8'hFF;
+			ff_bus_issued	<= 1'b0;
+			ff_got_ready	<= 1'b0;
 		end
 		else if( !ff_run ) begin
 			// hold
 		end
-		else if( ff_cyc_state == CY_CLASSIFY2 ) begin
+		else if( w_issue ) begin
 			ff_bus_valid	<= 1'b1;
-			ff_bus_io		<= ff_cyc_io;
-			ff_bus_write	<= ff_cyc_write;
+			ff_bus_issued	<= 1'b1;
+			ff_got_ready	<= 1'b0;
+			ff_bus_io		<= w_issue_read ? 1'b0 : ff_cyc_io;
+			ff_bus_write	<= w_issue_read ? 1'b0 : ff_cyc_write;
 			ff_bus_wdata	<= w_bus_wdata;
 		end
 		else begin
 			if( ff_bus_valid && ( bus_ready || bus_rdata_en || ff_cyc_state == CY_IDLE ) ) begin
 				ff_bus_valid	<= 1'b0;
 			end
+			if( ff_bus_valid && bus_ready ) begin
+				ff_got_ready	<= 1'b1;
+			end
 			if( ff_cyc_state == CY_IDLE ) begin
 				//	msx_slot の kanji/data_dir デコードが bus_io レベルを参照するためサイクル終了で必ず戻す
 				ff_bus_io		<= 1'b0;
 				ff_bus_write	<= 1'b0;
+				ff_bus_issued	<= 1'b0;
+				ff_got_ready	<= 1'b0;
 			end
 		end
 	end

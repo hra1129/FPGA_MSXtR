@@ -239,7 +239,7 @@ module tb_r800_wait;
 		repeat(3) @( posedge clk );
 		@( negedge clk );
 		reset_n = 1'b1;
-		wait( bus_valid );
+		wait( bus_valid && u_r800.ff_cyc_state == u_r800.CY_INTERNAL );
 		for( cycle_count = 0; cycle_count < 160; cycle_count = cycle_count + 1 ) begin
 			@( negedge clk );
 			if( u_r800.ff_wait_n_i !== 1'b0 || u_r800.ff_cyc_state !== u_r800.CY_INTERNAL ) begin

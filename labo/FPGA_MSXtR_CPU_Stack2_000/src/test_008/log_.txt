@@ -1,5 +1,5 @@
 # vsim -c -t 1ps -l log_.txt tb -do "run -all; quit -f" 
-# Start time: 20:21:40 on Nov 29,2026
+# Start time: 21:01:05 on Nov 29,2026
 # Loading sv_std.std
 # Loading work.tb
 # Loading work.fpga_msxtr_cpu_stack2
@@ -86,9 +86,9 @@
 # [SRAM Model] Write: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003cb8 data=0x00
 # [SRAM Model] Write: addr=0x003cb1 data=0x02
-# [CPU_SEL] 1 -> 0 Z80_PC=0022 R800_PC=04b9 F3=01 at 783570000
-# [F3] 02 cpu_sel=0 Z80_PC=0026 R800_PC=04b9 at 788459000
-# [KERNEL] 1 2856 clk
+# [CPU_SEL] 1 -> 0 Z80_PC=0022 R800_PC=04b9 F3=01 at 783034000
+# [F3] 02 cpu_sel=0 Z80_PC=0026 R800_PC=04b9 at 787900000
+# [KERNEL] 1 2832 clk
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x15
 # [SRAM Model] Write: addr=0x002ffd data=0x81
@@ -121,7 +121,7 @@
 # [SRAM Model] Write: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003cb2 data=0x00
 # [SRAM Model] Write: addr=0x003cb1 data=0x80
-# [CPU_SEL] 0 -> 1 Z80_PC=04b7 R800_PC=04b9 F3=02 at 938196000
+# [CPU_SEL] 0 -> 1 Z80_PC=04b7 R800_PC=04b9 F3=02 at 937637000
 # [SRAM Model] Read complete: addr=0x004000 data=0x00
 # [SRAM Model] Read complete: addr=0x002ff0 data=0x00
 # [SRAM Model] Read complete: addr=0x002ff8 data=0x00
@@ -7294,8 +7294,8 @@
 # [SRAM Model] Write: addr=0x005bfd data=0xfd
 # [SRAM Model] Write: addr=0x005bfe data=0xfe
 # [SRAM Model] Write: addr=0x005bff data=0xff
-# [KERNEL] 2 868949 clk
-# [F3] 00 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 21017591000
+# [KERNEL] 2 868901 clk
+# [F3] 00 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 21015915000
 # [SRAM Model] Read complete: addr=0x004008 data=0x0c
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x00
@@ -7319,8 +7319,8 @@
 # [SRAM Model] Read complete: addr=0x0040b0 data=0x00
 # [SRAM Model] Read complete: addr=0x0040b8 data=0x44
 # [SRAM Model] Read complete: addr=0x0040c0 data=0x78
-# [KERNEL] 0 119502 clk
-# [F3] 01 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 23799598000
+# [KERNEL] 0 89964 clk
+# [F3] 01 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 23110277000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x01
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -7342,8 +7342,8 @@
 # [SRAM Model] Read complete: addr=0x004128 data=0x78
 # [SRAM Model] Read complete: addr=0x004130 data=0x08
 # [SRAM Model] Read complete: addr=0x004138 data=0x08
-# [KERNEL] 1 119478 clk
-# [F3] 02 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 26581046000
+# [KERNEL] 1 89910 clk
+# [F3] 02 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 25203382000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x02
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -7366,8 +7366,8 @@
 # [SRAM Model] Read complete: addr=0x0041a8 data=0x19
 # [SRAM Model] Read complete: addr=0x0041b0 data=0xc9
 # [SRAM Model] Read complete: addr=0x0041b8 data=0x12
-# [KERNEL] 2 119508 clk
-# [F3] 03 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 29363192000
+# [KERNEL] 2 89940 clk
+# [F3] 03 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 27297185000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x03
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -7417,8 +7417,8 @@
 # [SRAM Model] Read complete: addr=0x004300 data=0x21
 # [SRAM Model] Read complete: addr=0x004308 data=0xc2
 # [SRAM Model] Read complete: addr=0x004310 data=0x00
-# [KERNEL] 3 316428 clk
-# [F3] 04 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 36729636000
+# [KERNEL] 3 230844 clk
+# [F3] 04 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 32671233000
 # [SRAM Model] Read complete: addr=0x004010 data=0x04
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x04
@@ -7443,8 +7443,8 @@
 # [SRAM Model] Read complete: addr=0x004380 data=0x7e
 # [SRAM Model] Read complete: addr=0x004388 data=0x83
 # [SRAM Model] Read complete: addr=0x004390 data=0x08
-# [KERNEL] 4 217626 clk
-# [F3] 05 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 41795969000
+# [KERNEL] 4 160074 clk
+# [F3] 05 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 36397756000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x05
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -7466,8 +7466,8 @@
 # [SRAM Model] Read complete: addr=0x0043f8 data=0x7e
 # [SRAM Model] Read complete: addr=0x004400 data=0x7e
 # [SRAM Model] Read complete: addr=0x004408 data=0x3e
-# [KERNEL] 5 596064 clk
-# [F3] 06 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 55672339000
+# [KERNEL] 5 593718 clk
+# [F3] 06 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 50219511000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x06
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -21490,8 +21490,8 @@
 # [SRAM Model] Write: addr=0x001000 data=0x41
 # [SRAM Model] Write: addr=0x001000 data=0x41
 # [SRAM Model] Write: addr=0x001000 data=0x41
-# [KERNEL] 6 217698 clk
-# [F3] 07 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 60740349000
+# [KERNEL] 6 213966 clk
+# [F3] 07 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 55200640000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x07
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -35514,8 +35514,8 @@
 # [SRAM Model] Write: addr=0x001000 data=0xef
 # [SRAM Model] Write: addr=0x001000 data=0xf0
 # [SRAM Model] Write: addr=0x001000 data=0xf1
-# [KERNEL] 7 329802 clk
-# [F3] 08 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 68418139000
+# [KERNEL] 7 258252 clk
+# [F3] 08 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 61212746000
 # [SRAM Model] Read complete: addr=0x004018 data=0x24
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x08
@@ -35567,8 +35567,8 @@
 # [SRAM Model] Read complete: addr=0x004658 data=0x7e
 # [SRAM Model] Read complete: addr=0x004660 data=0x0c
 # [SRAM Model] Read complete: addr=0x004668 data=0xe5
-# [KERNEL] 8 498726 clk
-# [F3] 09 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 80028480000
+# [KERNEL] 8 385068 clk
+# [F3] 09 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 70177129000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x09
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -63604,8 +63604,8 @@
 # [SRAM Model] Write: addr=0x002ff8 data=0x63
 # [SRAM Model] Write: addr=0x002ff9 data=0x86
 # [SRAM Model] Write: addr=0x002ff8 data=0x63
-# [KERNEL] 9 638298 clk
-# [F3] 0a cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 94888058000
+# [KERNEL] 9 496650 clk
+# [F3] 0a cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 81739141000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x0a
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -91628,8 +91628,8 @@
 # [SRAM Model] Write: addr=0x002ffa data=0x3c
 # [SRAM Model] Write: addr=0x002ffb data=0x40
 # [SRAM Model] Read complete: addr=0x0047d0 data=0x87
-# [KERNEL] 10 553866 clk
-# [F3] 0b cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 107782058000
+# [KERNEL] 10 440418 clk
+# [F3] 0b cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 91992072000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x0b
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -91679,8 +91679,8 @@
 # [SRAM Model] Read complete: addr=0x004918 data=0xc3
 # [SRAM Model] Read complete: addr=0x004920 data=0xc2
 # [SRAM Model] Read complete: addr=0x004928 data=0x08
-# [KERNEL] 11 316458 clk
-# [F3] 0c cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 115149201000
+# [KERNEL] 11 230838 clk
+# [F3] 0c cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 97365981000
 # [SRAM Model] Read complete: addr=0x004020 data=0x42
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x0c
@@ -91717,8 +91717,8 @@
 # [SRAM Model] Read complete: addr=0x004a00 data=0x00
 # [SRAM Model] Read complete: addr=0x004a08 data=0x00
 # [SRAM Model] Read complete: addr=0x004a10 data=0x7d
-# [KERNEL] 12 288036 clk
-# [F3] 0d cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 121854679000
+# [KERNEL] 12 230448 clk
+# [F3] 0d cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 102730810000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x0d
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -91755,8 +91755,8 @@
 # [SRAM Model] Read complete: addr=0x004af0 data=0x10
 # [SRAM Model] Read complete: addr=0x004af8 data=0xc2
 # [SRAM Model] Read complete: addr=0x004b00 data=0x08
-# [KERNEL] 13 303948 clk
-# [F3] 0e cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 128930588000
+# [KERNEL] 13 245862 clk
+# [F3] 0e cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 108454478000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x0e
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -119806,8 +119806,8 @@
 # [SRAM Model] Write: addr=0x002ff8 data=0x4e
 # [SRAM Model] Write: addr=0x002ff9 data=0x8c
 # [SRAM Model] Write: addr=0x002ff8 data=0x51
-# [KERNEL] 14 848808 clk
-# [F3] 0f cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 148690838000
+# [KERNEL] 14 651258 clk
+# [F3] 0f cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 123615764000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x0f
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -119844,8 +119844,8 @@
 # [SRAM Model] Read complete: addr=0x004d38 data=0xdb
 # [SRAM Model] Read complete: addr=0x004d40 data=0x8c
 # [SRAM Model] Read complete: addr=0x004d48 data=0x08
-# [KERNEL] 15 316068 clk
-# [F3] 10 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 156048901000
+# [KERNEL] 15 258504 clk
+# [F3] 10 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 129633737000
 # [SRAM Model] Read complete: addr=0x004028 data=0x21
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x10
@@ -119882,8 +119882,8 @@
 # [SRAM Model] Read complete: addr=0x004e20 data=0xa8
 # [SRAM Model] Read complete: addr=0x004e28 data=0xa8
 # [SRAM Model] Read complete: addr=0x004e30 data=0x7d
-# [KERNEL] 16 302076 clk
-# [F3] 11 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 163081231000
+# [KERNEL] 16 244536 clk
+# [F3] 11 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 135326535000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x11
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -119920,8 +119920,8 @@
 # [SRAM Model] Read complete: addr=0x004f10 data=0xdb
 # [SRAM Model] Read complete: addr=0x004f18 data=0x8e
 # [SRAM Model] Read complete: addr=0x004f20 data=0x00
-# [KERNEL] 17 1017084 clk
-# [F3] 12 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 186758946000
+# [KERNEL] 17 1015188 clk
+# [F3] 12 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 158960112000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x12
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -133972,8 +133972,8 @@
 # [SRAM Model] Write: addr=0x00086d data=0x00
 # [SRAM Model] Write: addr=0x00086e data=0x00
 # [SRAM Model] Write: addr=0x00086f data=0x00
-# [KERNEL] 18 462084 clk
-# [F3] 13 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 197516262000
+# [KERNEL] 18 361050 clk
+# [F3] 13 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 167365356000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x13
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -147983,8 +147983,8 @@
 # [SRAM Model] Write: addr=0x00086e data=0x00
 # [SRAM Model] Write: addr=0x00086f data=0x00
 # [SRAM Model] Read complete: addr=0x005028 data=0x08
-# [KERNEL] 19 532998 clk
-# [F3] 14 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 209924455000
+# [KERNEL] 19 431196 clk
+# [F3] 14 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 177403599000
 # [SRAM Model] Read complete: addr=0x004030 data=0x1a
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x14
@@ -148021,8 +148021,8 @@
 # [SRAM Model] Read complete: addr=0x005100 data=0xed
 # [SRAM Model] Read complete: addr=0x005108 data=0xed
 # [SRAM Model] Read complete: addr=0x005110 data=0x3e
-# [KERNEL] 20 246054 clk
-# [F3] 15 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 215652592000
+# [KERNEL] 20 188442 clk
+# [F3] 15 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 181790529000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x15
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -148060,8 +148060,8 @@
 # [SRAM Model] Read complete: addr=0x0051f8 data=0xc3
 # [SRAM Model] Read complete: addr=0x005200 data=0xc9
 # [SRAM Model] Read complete: addr=0x005208 data=0xc2
-# [KERNEL] 21 260124 clk
-# [F3] 16 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 221708279000
+# [KERNEL] 21 202536 clk
+# [F3] 16 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 186505567000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x16
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -148069,8 +148069,8 @@
 # [SRAM Model] Write: addr=0x002ffb data=0x40
 # [SRAM Model] Write: addr=0x002ffa data=0x3c
 # [SRAM Model] Read complete: addr=0x005210 data=0x00
-# [KERNEL] 22 6966 clk
-# [F3] 17 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 221870447000
+# [KERNEL] 22 5430 clk
+# [F3] 17 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 186631977000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x17
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -148079,8 +148079,8 @@
 # [SRAM Model] Write: addr=0x002ffa data=0x3c
 # [SRAM Model] Read complete: addr=0x005218 data=0x92
 # [SRAM Model] Read complete: addr=0x005220 data=0x08
-# [KERNEL] 23 7020 clk
-# [F3] 18 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 222033873000
+# [KERNEL] 23 5472 clk
+# [F3] 18 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 186759365000
 # [SRAM Model] Read complete: addr=0x004038 data=0x51
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x18
@@ -148089,8 +148089,8 @@
 # [SRAM Model] Write: addr=0x002ffb data=0x40
 # [SRAM Model] Write: addr=0x002ffa data=0x3c
 # [SRAM Model] Read complete: addr=0x005228 data=0x3e
-# [KERNEL] 24 7056 clk
-# [F3] 19 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 222198137000
+# [KERNEL] 24 5472 clk
+# [F3] 19 cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 186886753000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x19
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -148099,8 +148099,8 @@
 # [SRAM Model] Write: addr=0x002ffa data=0x3c
 # [SRAM Model] Read complete: addr=0x005230 data=0x08
 # [SRAM Model] Read complete: addr=0x005238 data=0x7d
-# [KERNEL] 25 7026 clk
-# [F3] 1a cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 222361702000
+# [KERNEL] 25 5478 clk
+# [F3] 1a cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 187014281000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x1a
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -148109,8 +148109,8 @@
 # [SRAM Model] Write: addr=0x002ffa data=0x3c
 # [SRAM Model] Read complete: addr=0x005240 data=0xc2
 # [SRAM Model] Read complete: addr=0x005248 data=0xa8
-# [KERNEL] 26 8874 clk
-# [F3] 1b cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 222568289000
+# [KERNEL] 26 6864 clk
+# [F3] 1b cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 187174075000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x1b
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -148119,8 +148119,8 @@
 # [SRAM Model] Write: addr=0x002ffa data=0x3c
 # [SRAM Model] Read complete: addr=0x005250 data=0xc9
 # [SRAM Model] Read complete: addr=0x005258 data=0xc0
-# [KERNEL] 27 7020 clk
-# [F3] 1c cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 222731714000
+# [KERNEL] 27 5478 clk
+# [F3] 1c cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 187301603000
 # [SRAM Model] Read complete: addr=0x004040 data=0x3e
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x1c
@@ -148130,8 +148130,8 @@
 # [SRAM Model] Write: addr=0x002ffa data=0x3c
 # [SRAM Model] Read complete: addr=0x005260 data=0x92
 # [SRAM Model] Read complete: addr=0x005268 data=0x00
-# [KERNEL] 28 12528 clk
-# [F3] 1d cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 223023366000
+# [KERNEL] 28 9486 clk
+# [F3] 1d cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 187522437000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x1d
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -148140,8 +148140,8 @@
 # [SRAM Model] Write: addr=0x002ffa data=0x3c
 # [SRAM Model] Read complete: addr=0x005270 data=0x08
 # [SRAM Model] Read complete: addr=0x005278 data=0x08
-# [KERNEL] 29 15270 clk
-# [F3] 1e cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 223378852000
+# [KERNEL] 29 11460 clk
+# [F3] 1e cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 187789226000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x1e
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -148150,8 +148150,8 @@
 # [SRAM Model] Write: addr=0x002ffa data=0x3c
 # [SRAM Model] Read complete: addr=0x005280 data=0x3d
 # [SRAM Model] Read complete: addr=0x005288 data=0x21
-# [KERNEL] 30 7026 clk
-# [F3] 1f cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 223542417000
+# [KERNEL] 30 5478 clk
+# [F3] 1f cpu_sel=1 Z80_PC=04b7 R800_PC=4030 at 187916754000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x1f
 # [SRAM Model] Write: addr=0x002ffd data=0x80
@@ -148160,11 +148160,11 @@
 # [SRAM Model] Write: addr=0x002ffa data=0x3c
 # [SRAM Model] Read complete: addr=0x005290 data=0x08
 # [SRAM Model] Read complete: addr=0x005298 data=0x98
-# [KERNEL] 31 7074 clk
-# [F3] 40 cpu_sel=1 Z80_PC=04b7 R800_PC=404d at 223707100000
-# [F3] a5 cpu_sel=1 Z80_PC=04b7 R800_PC=4051 at 223710592000
+# [KERNEL] 31 5526 clk
+# [F3] 40 cpu_sel=1 Z80_PC=04b7 R800_PC=404d at 188045399000
+# [F3] a5 cpu_sel=1 Z80_PC=04b7 R800_PC=4051 at 188048891000
 # RESULT: OK
 # ** Note: $finish    : tb.sv(292)
-#    Time: 223711127160 ps  Iteration: 1  Instance: /tb
-# End time: 20:33:05 on Nov 29,2026, Elapsed time: 0:11:25
+#    Time: 188049426360 ps  Iteration: 1  Instance: /tb
+# End time: 21:07:25 on Nov 29,2026, Elapsed time: 0:06:20
 # Errors: 0, Warnings: 4
