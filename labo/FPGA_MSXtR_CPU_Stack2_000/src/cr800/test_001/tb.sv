@@ -1016,3 +1016,131 @@ module tb_r800_slot_wait;
 		$finish;
 	end
 endmodule
+
+module tb_r800_slot_timing;
+	reg clk = 1'b0;
+	reg reset_n = 1'b0;
+	reg [3:0] state_count = 4'd0;
+	reg [7:0] memory [0:63];
+	wire m1_n;
+	wire merq_n;
+	wire rd_n;
+	wire wr_n;
+	wire slot_d_oe;
+	wire [15:0] bus_address;
+	wire [7:0] bus_wdata;
+	wire [15:0] pc;
+	wire [7:0] slot_d;
+	integer clk_count = 0;
+	integer last_m1 = -1;
+	integer last_m1_pc = 0;
+	integer m1_index = 0;
+	integer rd_fall = 0;
+	integer wr_fall = 0;
+	integer min_rd_width = 1000;
+	integer min_wr_width = 1000;
+	integer errors = 0;
+	integer expected [0:7];
+	integer i;
+
+	always #11.64 clk = ~clk;
+	always @( posedge clk ) begin
+		clk_count <= clk_count + 1;
+		if( state_count == 4'd11 ) state_count <= 4'd0;
+		else state_count <= state_count + 4'd1;
+	end
+
+	assign slot_d = !rd_n ? memory[bus_address[5:0]] : 8'hFF;
+	always @( posedge wr_n ) begin
+		if( reset_n ) memory[bus_address[5:0]] = bus_wdata;
+	end
+	always @( negedge rd_n ) rd_fall = clk_count;
+	always @( posedge rd_n ) if( reset_n && clk_count - rd_fall < min_rd_width ) min_rd_width = clk_count - rd_fall;
+	always @( negedge wr_n ) begin
+		wr_fall = clk_count;
+		if( !slot_d_oe ) begin
+			$display("ERROR: /WR asserted without data drive");
+			errors = errors + 1;
+		end
+	end
+	always @( posedge wr_n ) if( reset_n && clk_count - wr_fall < min_wr_width ) min_wr_width = clk_count - wr_fall;
+
+	//	M1 間隔 = 直前の命令の実行クロック (42.95MHz)
+	always @( negedge m1_n ) begin
+		if( reset_n ) begin
+			if( last_m1 >= 0 && m1_index >= 8 && m1_index < 16 ) begin
+				$display("PC=%02h : %0d clk (%0.2f R800 clocks)", last_m1_pc, clk_count - last_m1, (clk_count - last_m1) / 6.0);
+				if( clk_count - last_m1 > expected[m1_index - 8] ) begin
+					$display("ERROR: PC=%02h expected <= %0d clk", last_m1_pc, expected[m1_index - 8]);
+					errors = errors + 1;
+				end
+			end
+			last_m1 = clk_count;
+			last_m1_pc = bus_address;
+			m1_index = m1_index + 1;
+		end
+	end
+
+	cr800_inst #( .c_refresh_interval(16'hFFFF) ) u_r800 (
+		.reset_n(reset_n), .clk(clk), .state_count(state_count),
+		.int_n(1'b1), .nmi_n(1'b1), .wait_n(1'b1),
+		.m1_n(m1_n), .merq_n(merq_n), .iorq_n(), .rd_n(rd_n), .wr_n(wr_n),
+		.slot_d_oe(slot_d_oe), .rfsh_n(), .run_req(1'b1), .run_ack(),
+		.slot_d(slot_d), .flash_cs(1'b0), .rom0_cs(1'b0), .rom0_address(19'd0), .slot12_cs(1'b1),
+		.ssram_access(1'b0), .bus_io(), .bus_write(),
+		.bus_valid(), .bus_ready(1'b0), .bus_address(bus_address),
+		.bus_wdata(bus_wdata), .bus_rdata(8'hFF), .bus_rdata_en(1'b0),
+		.performance_start(1'b0), .performance_stop(1'b0), .performance_signal(),
+		.pc(pc), .debug_sp(), .int_ack()
+	);
+
+	initial begin
+		for( i = 0; i < 64; i = i + 1 ) memory[i] = 8'h00;
+		memory[0] = 8'h00;	//	NOP
+		memory[1] = 8'h21;	//	LD HL,0030h
+		memory[2] = 8'h30;
+		memory[3] = 8'h00;
+		memory[4] = 8'h78;	//	LD A,B
+		memory[5] = 8'h7E;	//	LD A,(HL)
+		memory[6] = 8'h3C;	//	INC A
+		memory[7] = 8'h77;	//	LD (HL),A
+		memory[8] = 8'h18;	//	JR 0000h
+		memory[9] = 8'hF6;
+		memory[6'h30] = 8'h40;
+		//	実機 R800 の SLOT 実行: 1 バイト 6 クロック (36clk)
+		expected[0] = 36;		//	NOP
+		expected[1] = 108;		//	LD HL,nn
+		expected[2] = 36;		//	LD A,B
+		expected[3] = 72;		//	LD A,(HL)
+		expected[4] = 36;		//	INC A
+		expected[5] = 72;		//	LD (HL),A
+		expected[6] = 72;		//	JR
+		expected[7] = 36;		//	NOP
+		repeat(3) @( posedge clk );
+		@( negedge clk );
+		reset_n = 1'b1;
+		wait( m1_index >= 16 );
+		#1;
+		if( memory[6'h30] < 8'h41 ) begin
+			$display("ERROR: slot read/write loop result %02h", memory[6'h30]);
+			errors = errors + 1;
+		end
+		if( min_rd_width < 24 ) begin
+			$display("ERROR: /RD width %0d clk", min_rd_width);
+			errors = errors + 1;
+		end
+		if( min_wr_width < 18 ) begin
+			$display("ERROR: /WR width %0d clk", min_wr_width);
+			errors = errors + 1;
+		end
+		$display("/RD min %0d clk, /WR min %0d clk, mem[30]=%02h", min_rd_width, min_wr_width, memory[6'h30]);
+		if( errors != 0 ) $fatal(1, "R800 SLOT timing failed: %0d errors", errors);
+		$display("PASS: R800 SLOT#1/#2 accesses take 6 R800 clocks per byte");
+		$finish;
+	end
+
+	initial begin
+		#400000;
+		$fatal(1, "R800 SLOT timing test timed out: PC=%h", pc);
+	end
+endmodule

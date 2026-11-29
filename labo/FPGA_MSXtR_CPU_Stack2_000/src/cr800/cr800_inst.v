@@ -126,7 +126,8 @@ module cr800_inst #(
 
 	// ---------------------------------------------------------
 	//	マシンサイクル分類
-	//	- SLOT#1/#2 メモリアクセスと外部I/O (内部デバイス非応答) は Z80 と同じ速度・波形
+	//	- SLOT#1/#2 メモリアクセスは実機 R800 と同じ 6 クロック(7.16MHz)/バイトの専用波形
+	//	- 外部I/O (内部デバイス非応答) は Z80 と同じ速度・波形
 	//	- オンボードFlashROM は短縮した専用波形
 	//	- 内部デバイスは bus_ready / bus_rdata_en で完了次第終了
 	//	- メモリ/I-Oアクセスの無いマシンサイクルはフル速度 (cen 毎クロック)
@@ -144,7 +145,10 @@ module cr800_inst #(
 	localparam	[3:0]	CY_ROM_CHECK	= 4'd10;
 	localparam	[3:0]	CY_ROM_SETUP	= 4'd11;
 	localparam	[3:0]	CY_ROM_FILL		= 4'd12;
+	localparam	[3:0]	CY_R800_SLOT	= 4'd13;
 	reg		[3:0]		ff_cyc_state;
+	reg		[5:0]		ff_slot_cnt;		//	CY_R800_SLOT 内の経過クロック
+	reg		[5:0]		ff_slot_gap;		//	直前の SLOT#1/#2 メモリサイクル開始からの経過クロック (63で飽和)
 	reg					ff_cyc_m1;
 	reg					ff_cyc_io;
 	reg					ff_cyc_write;
@@ -337,6 +341,10 @@ module cr800_inst #(
 	//	内部I/Oデバイスが応答した場合の短縮終了条件 (外部I/Oは応答が無いのでZ80速度のまま)
 	assign w_io_early_done = ff_cyc_io && !ff_cyc_m1 && ( bus_rdata_en || (ff_cyc_write && ff_bus_valid && bus_ready) );
 
+	//	SLOT#1/#2 メモリサイクル開始条件: 7.16MHz 境界、かつ前回開始から 36clk(6クロック) 以上
+	wire w_slot_start;
+	assign w_slot_start = ( state_count == 4'd5 || state_count == 4'd11 ) && ( ff_slot_gap >= 6'd35 );
+
 	// ---------------------------------------------------------
 	//	マシンサイクル制御 FSM
 	//	アクセスのあるサイクルは T1 で ff_wait_n_i=0 にしてコアを T2 で止め、
@@ -350,6 +358,8 @@ module cr800_inst #(
 			ff_cyc_write	<= 1'b0;
 			ff_eng_t		<= 3'd1;
 			ff_flash_cnt	<= 4'd0;
+			ff_slot_cnt		<= 6'd0;
+			ff_slot_gap		<= 6'd63;
 			ff_rom_fill_index <= 3'd0;
 			ff_int_timeout	<= 7'd0;
 			ff_wait_n_i		<= 1'b1;
@@ -366,6 +376,9 @@ module cr800_inst #(
 			// hold
 		end
 		else begin
+			if( ff_slot_gap != 6'd63 ) begin
+				ff_slot_gap <= ff_slot_gap + 6'd1;
+			end
 			case( ff_cyc_state )
 			CY_IDLE: begin
 				if( w_cycle_start && w_has_access ) begin
@@ -412,8 +425,15 @@ module cr800_inst #(
 					ff_int_timeout <= 7'd0;
 				end
 				else if( ff_cyc_io || slot12_cs ) begin
-					//	I/O(動的判定) と SLOT#1/#2 は Z80 と同じ速度で実行
-					ff_cyc_state	<= CY_ALIGN;
+					//	I/O(動的判定) は Z80 と同じ速度、SLOT#1/#2 メモリは R800 スロット波形で実行
+					if( !ff_cyc_io && w_slot_start ) begin
+						ff_slot_cnt		<= 6'd0;
+						ff_slot_gap		<= 6'd0;
+						ff_cyc_state	<= CY_R800_SLOT;
+					end
+					else begin
+						ff_cyc_state	<= CY_ALIGN;
+					end
 				end
 				else if( rom0_cs && ff_cyc_write ) begin
 					//	ROM0 writes are ignored; internal mapped write devices still receive the bus transaction
@@ -517,9 +537,56 @@ module cr800_inst #(
 					ff_wait_n_i		<= 1'b1;
 					ff_cyc_state	<= CY_IDLE;
 				end
+				else if( !ff_cyc_io ) begin
+					//	SLOT#1/#2 メモリ: 開始条件が揃うまで待つ
+					if( w_slot_start ) begin
+						ff_slot_cnt		<= 6'd0;
+						ff_slot_gap		<= 6'd0;
+						ff_cyc_state	<= CY_R800_SLOT;
+					end
+				end
 				else if( state_count == 4'd11 ) begin
 					ff_eng_t		<= 3'd1;
 					ff_cyc_state	<= CY_SLOW;
+				end
+			end
+			CY_R800_SLOT: begin
+				//	SLOT#1/#2 メモリ (M1/リード/ライト共通): /MREQ・/RD を 24clk(約559ns) 確保
+				//	cnt18 で外部 /WAIT を検査し、/WAIT 中はカウントを止めて延長する
+				if( !(ff_slot_cnt == 6'd18 && !ff_wait_n) ) begin
+					ff_slot_cnt <= ff_slot_cnt + 6'd1;
+				end
+				if( ff_slot_cnt == 6'd0 && ff_cyc_m1 ) begin
+					ff_m1_n <= 1'b0;
+				end
+				if( ff_slot_cnt == 6'd1 ) begin
+					ff_merq_n <= 1'b0;
+					if( ff_cyc_write ) begin
+						ff_slot_d_oe <= 1'b1;
+					end
+					else begin
+						ff_rd_n <= 1'b0;
+					end
+				end
+				if( ff_slot_cnt == 6'd7 && ff_cyc_write ) begin
+					ff_wr_n <= 1'b0;
+				end
+				if( ff_slot_cnt == 6'd25 ) begin
+					//	読み出しデータは同じタイミングで ff_bus_rdata へラッチされる
+					ff_m1_n <= 1'b1;
+					ff_merq_n <= 1'b1;
+					ff_rd_n <= 1'b1;
+					ff_wr_n <= 1'b1;
+					if( !ff_cyc_write ) begin
+						ff_wait_n_i <= 1'b1;
+						ff_cyc_state <= CY_IDLE;
+					end
+				end
+				if( ff_slot_cnt == 6'd29 ) begin
+					//	ライトデータは /WR 解除後 4clk(約93ns) 保持する
+					ff_slot_d_oe <= 1'b0;
+					ff_wait_n_i <= 1'b1;
+					ff_cyc_state <= CY_IDLE;
 				end
 			end
 			CY_SLOW: begin
@@ -531,39 +598,6 @@ module cr800_inst #(
 					ff_slot_d_oe	<= 1'b0;
 					ff_wait_n_i		<= 1'b1;
 					ff_cyc_state	<= CY_IDLE;
-				end
-				else if( ff_cyc_m1 && !ff_cyc_io ) begin
-					//	SLOT#1/#2 オペコードフェッチ (Z80と同じ M1 + 1ウェイト)
-					if( ff_eng_t == 3'd1 && state_count == 4'd1 ) begin
-						ff_m1_n <= 1'b0;
-					end
-					if( ff_eng_t == 3'd1 && state_count == 4'd6 ) begin
-						ff_merq_n <= 1'b0;
-					end
-					if( ff_eng_t == 3'd1 && state_count == 4'd7 ) begin
-						ff_rd_n <= 1'b0;
-					end
-					if( ff_eng_t == 3'd3 && state_count == 4'd11 && ff_wait_n ) begin
-						//	/MREQ と /RD は slot_d のラッチと同じ T3 立ち上がりで解除 (SLTSL もここまで保持)
-						//	外部 /WAIT 中は TW を繰り返すので、解除もラッチも行わない
-						ff_merq_n <= 1'b1;
-						ff_rd_n <= 1'b1;
-					end
-					if( ff_eng_t == 3'd4 && state_count == 4'd1 ) begin
-						ff_m1_n <= 1'b1;
-					end
-					if( state_count == 4'd11 ) begin
-						if( ff_eng_t == 3'd3 && !ff_wait_n ) begin
-							//	外部 /WAIT による延長
-						end
-						else if( ff_eng_t == 3'd5 ) begin
-							ff_wait_n_i		<= 1'b1;
-							ff_cyc_state	<= CY_IDLE;
-						end
-						else begin
-							ff_eng_t <= ff_eng_t + 3'd1;
-						end
-					end
 				end
 				else if( ff_cyc_m1 && ff_cyc_io ) begin
 					//	INT acknowledge (Z80と同様のM1長、/RDは出さない)
@@ -584,47 +618,6 @@ module cr800_inst #(
 						else if( ff_eng_t == 3'd5 ) begin
 							ff_wait_n_i		<= 1'b1;
 							ff_cyc_state	<= CY_IDLE;
-						end
-						else begin
-							ff_eng_t <= ff_eng_t + 3'd1;
-						end
-					end
-				end
-				else if( !ff_cyc_io ) begin
-					//	SLOT#1/#2 メモリリード/ライト (Z80と同じ速度)
-					if( ff_eng_t == 3'd1 && state_count == 4'd2 && !ff_cyc_write ) begin
-						ff_rd_n <= 1'b0;
-					end
-					if( ff_eng_t == 3'd1 && state_count == 4'd7 ) begin
-						ff_merq_n <= 1'b0;
-					end
-					//	データは /WR より7カウント(約163ns)先行させ、4カウント(約93ns)遅れて解放する
-					if( ff_eng_t == 3'd1 && state_count == 4'd10 && ff_cyc_write ) begin
-						ff_slot_d_oe	<= 1'b1;
-					end
-					if( ff_eng_t == 3'd2 && state_count == 4'd5 && ff_cyc_write ) begin
-						ff_wr_n			<= 1'b0;
-					end
-					if( ff_eng_t == 3'd4 && state_count == 4'd6 ) begin
-						ff_wr_n			<= 1'b1;
-					end
-					if( ff_eng_t == 3'd4 && state_count == 4'd7 ) begin
-						ff_rd_n		<= 1'b1;
-						ff_merq_n	<= 1'b1;
-					end
-					if( ff_eng_t == 3'd4 && state_count == 4'd10 ) begin
-						ff_slot_d_oe	<= 1'b0;
-					end
-					if( state_count == 4'd11 ) begin
-						if( ff_eng_t == 3'd2 && !ff_wait_n ) begin
-							//	外部 /WAIT による延長
-						end
-						else if( ff_eng_t == 3'd4 ) begin
-							ff_wait_n_i		<= 1'b1;
-							ff_cyc_state	<= CY_IDLE;
-						end
-						else if( ff_eng_t == 3'd2 ) begin
-							ff_eng_t <= 3'd4;	//	メモリサイクルはTWなし (T1,T2,T3)
 						end
 						else begin
 							ff_eng_t <= ff_eng_t + 3'd1;
@@ -720,10 +713,9 @@ module cr800_inst #(
 
 	assign w_slot_latch =
 		( ff_cyc_state == CY_FLASH && ff_flash_cnt == 4'd6 ) ||
+		( ff_cyc_state == CY_R800_SLOT && ff_slot_cnt == 6'd25 ) ||
 		( ff_cyc_state == CY_SLOW && (
-			(  ff_cyc_m1                && ff_eng_t == 3'd3 && state_count == 4'd11 && ff_wait_n ) ||
-			( !ff_cyc_m1 && !ff_cyc_io  && ff_eng_t == 3'd4 && state_count == 4'd6  ) ||
-			( !ff_cyc_m1 &&  ff_cyc_io  && ff_eng_t == 3'd4 && state_count == 4'd6  ) ) );
+			!ff_cyc_m1 && ff_cyc_io && ff_eng_t == 3'd4 && state_count == 4'd6 ) );
 
 	always @( posedge clk ) begin
 		if( !reset_n ) begin

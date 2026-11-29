@@ -12,27 +12,27 @@
   <Part Number>: GW5A-LV25MG121NC1/I0
   <Device>: GW5A-25
   <Device Version>: A
-  <Created Time>:Sat Nov 28 22:39:45 2026
+  <Created Time>:Sun Nov 29 18:56:45 2026
 
 
 2. PnR Details
 
   Running placement:
-    Placement Phase 0: CPU time = 0h 0m 5s, Elapsed time = 0h 0m 5s
-    Placement Phase 1: CPU time = 0h 0m 0.624s, Elapsed time = 0h 0m 0.625s
-    Placement Phase 2: CPU time = 0h 0m 16s, Elapsed time = 0h 0m 16s
-    Placement Phase 3: CPU time = 0h 0m 7s, Elapsed time = 0h 0m 7s
-    Total Placement: CPU time = 0h 0m 28s, Elapsed time = 0h 0m 28s
+    Placement Phase 0: CPU time = 0h 0m 4s, Elapsed time = 0h 0m 4s
+    Placement Phase 1: CPU time = 0h 0m 0.577s, Elapsed time = 0h 0m 0.577s
+    Placement Phase 2: CPU time = 0h 0m 15s, Elapsed time = 0h 0m 15s
+    Placement Phase 3: CPU time = 0h 0m 5s, Elapsed time = 0h 0m 5s
+    Total Placement: CPU time = 0h 0m 26s, Elapsed time = 0h 0m 26s
  Running routing:
-    Routing Phase 0: CPU time = 0h 0m 0.01s, Elapsed time = 0h 0m 0.01s
-    Routing Phase 1: CPU time = 0h 0m 11s, Elapsed time = 0h 0m 11s
-    Routing Phase 2: CPU time = 0h 0m 0.283s, Elapsed time = 0h 0m 0.283s
+    Routing Phase 0: CPU time = 0h 0m 0.011s, Elapsed time = 0h 0m 0.01s
+    Routing Phase 1: CPU time = 0h 0m 40s, Elapsed time = 0h 0m 40s
+    Routing Phase 2: CPU time = 0h 0m 0.263s, Elapsed time = 0h 0m 0.263s
     Routing Phase 3: CPU time = 0h 0m 0s, Elapsed time = 0h 0m 0s
-    Total Routing: CPU time = 0h 0m 12s, Elapsed time = 0h 0m 12s
+    Total Routing: CPU time = 0h 0m 41s, Elapsed time = 0h 0m 41s
  Generate output files:
     CPU time = 0h 0m 2s, Elapsed time = 0h 0m 2s
 
- Total Time and Memory Usage: CPU time = 0h 0m 42s, Elapsed time = 0h 0m 42s, Peak memory usage = 845MB
+ Total Time and Memory Usage: CPU time = 0h 1m 8s, Elapsed time = 0h 1m 8s, Peak memory usage = 847MB
 
 
 3. Resource Usage Summary
@@ -40,15 +40,15 @@
   --------------------------------------------------------------------------------
   Resources                   | Usage                               | Utilization
   --------------------------------------------------------------------------------
-  Logic                       | 13882/23040                         |  61%
-    --LUT,ALU,ROM16           | 13882(12937 LUT, 945 ALU, 0 ROM16)  | -
+  Logic                       | 13891/23040                         |  61%
+    --LUT,ALU,ROM16           | 13891(12946 LUT, 945 ALU, 0 ROM16)  | -
     --SSRAM(RAM16)            | 0                                   | -
-  Register                    | 5875/23280                          |  26%
+  Register                    | 5888/23280                          |  26%
     --Logic Register as Latch | 0/23040                             |  0%
-    --Logic Register as FF    | 5865/23040                          |  26%
+    --Logic Register as FF    | 5879/23040                          |  26%
     --I/O Register as Latch   | 0/240                               |  0%
-    --I/O Register as FF      | 10/240                              |  5%
-  CLS                         | 9554/11520                          |  83%
+    --I/O Register as FF      | 9/240                               |  4%
+  CLS                         | 9555/11520                          |  83%
   I/O Port                    | 72/86                               |  84%
   I/O Buf                     | 70                                  | -
     --Input Buf               | 7                                   | -
@@ -101,10 +101,10 @@
   Signal         | Global Clock   | Location
   -------------------------------------------
   clk_50m_d      | PRIMARY        |  TR TL
-  ff_ssg_reset_n | PRIMARY        |  BL
+  ff_ssg_reset_n | PRIMARY        |  TL
   clk215m        | PRIMARY        |  TR TL BR BL
   clk42m         | PRIMARY        |  TR TL BR BL
-  u_controller_spi/ff_debug_signal_255_11| PRIMARY        |  TR TL BR BL
+  u_controller_spi/ff_debug_signal_255_14| PRIMARY        |  TR TL BR BL
   ff_spi_reset_n | LW             |  -
   slot_reset_n_d | LW             |  -
   ff_ppi_reset_n | LW             |  -
@@ -112,7 +112,7 @@
   ff_z80_reset_n | LW             |  -
   ff_r800_reset_n| LW             |  -
   u_vdp_logger/n489_4| LW             |  -
-  u_r800/n4068_4 | LW             |  -
+  u_r800/n4091_4 | LW             |  -
   ===========================================
 
 
