@@ -150,15 +150,15 @@ module tb;
 		if( accesses != 1 ) $fatal(1, "same-line cache hit missed");
 		if( debug_hit_count != 32'd1 || debug_miss_count != 32'd1 ) $fatal(1, "hit counter did not advance");
 		write_byte(22'd3, 8'hA5);
-		if( !u_cache.ff_post_busy ) $fatal(1, "write was not posted");
-		wait( !u_cache.ff_post_busy );
+		if( !u_cache.w_wq_busy ) $fatal(1, "write was not posted");
+		wait( !u_cache.w_wq_busy );
 		if( accesses != 2 || memory[3] != 8'hA5 ) $fatal(1, "write-through failed");
 		read_byte(22'd3, 8'hA5);
 		if( accesses != 2 ) $fatal(1, "write hit invalidated cache");
 		//	ポステッドライト直後の CPU 切替でも書き込みは完了する
 		write_byte(22'd4, 8'h99);
 		r800_active = 1'b0;
-		wait( !u_cache.ff_post_busy );
+		wait( !u_cache.w_wq_busy );
 		if( accesses != 3 || memory[4] != 8'h99 ) $fatal(1, "posted write lost on owner change");
 		repeat(2) @( posedge clk );
 		write_byte(22'd3, 8'h5A);
@@ -168,7 +168,7 @@ module tb;
 		read_byte(22'd3, 8'h5A);
 		if( accesses != 5 ) $fatal(1, "cache not invalidated after owner change");
 		write_byte(22'd120, 8'hC3);
-		wait( !u_cache.ff_post_busy );
+		wait( !u_cache.w_wq_busy );
 		previous_accesses = accesses;
 		read_byte(22'd120, 8'hC3);
 		if( accesses != previous_accesses + 1 ) $fatal(1, "write miss unexpectedly allocated a line");
@@ -189,7 +189,20 @@ module tb;
 		previous_accesses = accesses;
 		read_byte(22'd8192, 8'h84);
 		if( accesses != previous_accesses ) $fatal(1, "replacement line did not hit");
-		$display("PASS: line fill, hit, posted write-through, bypass and invalidation");
+		//	連続ライトはキューに積まれ、キュー処理中のリードヒットは新しい値を返す
+		read_byte(22'd8, 8'd8);
+		previous_accesses = accesses;
+		write_byte(22'd9, 8'h11);
+		write_byte(22'd10, 8'h22);
+		if( !u_cache.w_wq_busy ) $fatal(1, "writes were not queued");
+		read_byte(22'd9, 8'h11);
+		read_byte(22'd10, 8'h22);
+		wait( !u_cache.w_wq_busy );
+		if( accesses != previous_accesses + 2 || memory[9] != 8'h11 || memory[10] != 8'h22 ) $fatal(1, "queued writes failed");
+		//	キャッシュ外へのライト直後のリードは、キューの書き込み完了後にフィルする
+		write_byte(22'd300, 8'h77);
+		read_byte(22'd300, 8'h77);
+		$display("PASS: line fill, hit, posted write-through, write queue, bypass and invalidation");
 		$finish;
 	end
 endmodule

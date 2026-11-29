@@ -66,23 +66,33 @@ module r800_cache #(
 	localparam			c_valid_row_bits	= c_set_bits - c_valid_bank_bits;
 	localparam			c_valid_rows		= 1 << c_valid_row_bits;
 	localparam			c_tag_bits		= 19 - c_set_bits;
-	localparam			c_idle			= 4'd0;
-	localparam			c_lookup		= 4'd1;
-	localparam			c_check			= 4'd2;
-	localparam			c_write_issue	= 4'd3;
-	localparam			c_write_wait	= 4'd4;
-	localparam			c_fill_issue	= 4'd5;
-	localparam			c_fill_data		= 4'd6;
-	localparam			c_response		= 4'd7;
-	localparam			c_release		= 4'd8;
-	reg		[ 3:0]					ff_state;
+	localparam			c_idle			= 3'd0;
+	localparam			c_check			= 3'd1;
+	localparam			c_fill_issue	= 3'd2;
+	localparam			c_fill_data		= 3'd3;
+	localparam			c_response		= 3'd4;
+	localparam			c_release		= 3'd5;
+	localparam			c_wq_idle		= 2'd0;
+	localparam			c_wq_issue		= 2'd1;
+	localparam			c_wq_wait		= 2'd2;
+
+	reg		[ 2:0]					ff_state;
 	reg		[21:0]					ff_address;
 	reg		[ 7:0]					ff_wdata;
 	reg								ff_write;
 	reg		[ 1:0]					ff_victim;
 	reg		[ 7:0]					ff_read_data;
 	reg								ff_active_d;
-	reg								ff_post_busy;
+	//	ライトキュー (2段): SSRAM への書き込みを読み出しヒットと並行して行う
+	reg		[ 1:0]					ff_wq_state;
+	reg		[ 1:0]					ff_wq_count;
+	reg		[21:0]					ff_wq_address [0:1];
+	reg		[ 7:0]					ff_wq_data [0:1];
+	wire							w_wq_push;
+	wire							w_wq_pop;
+	wire							w_wq_space;
+	wire							w_wq_busy;
+	wire							w_fill_go;
 	wire							w_active;
 	reg		[31:0]					ff_hit_count;
 	reg		[31:0]					ff_miss_count;
@@ -95,9 +105,14 @@ module r800_cache #(
 	reg		[ 2:0]					ff_lookup_plru;
 	reg								ff_valid_clear_active;
 	reg		[c_valid_row_bits-1:0]	ff_valid_clear_row;
+	wire							w_accept;
 	wire	[c_set_bits-1:0]		w_set;
+	wire	[c_set_bits-1:0]		w_bus_set;
+	wire	[c_set_bits-1:0]		w_ram_set;
 	wire	[ 1:0]					w_valid_bank;
 	wire	[c_valid_row_bits-1:0]	w_valid_row;
+	wire	[ 1:0]					w_bus_valid_bank;
+	wire	[c_valid_row_bits-1:0]	w_bus_valid_row;
 	wire	[15:0]					w_valid_fill_data;
 	wire	[c_tag_bits-1:0]		w_tag;
 	wire	[ 3:0]					w_hit;
@@ -107,26 +122,37 @@ module r800_cache #(
 	wire	[ 1:0]					w_used_way;
 	wire	[ 2:0]					w_plru_update;
 	wire	[63:0]					w_hit_line;
+	wire	[ 7:0]					w_hit_byte;
 	wire	[63:0]					w_updated_line;
+	wire							w_read_hit;
 	wire							w_fill_last;
-	wire							w_update_hit;
+	wire							w_write_hit;
+	wire	[ 1:0]					w_write_way;
 	wire	[63+c_tag_bits:0]		w_ram_write_data;
-	wire							w_ram_enable;
 	wire							w_ram_write;
 	integer							set_index;
 	genvar							way;
 
-	//	ポステッドライト中は CPU 切替後も SSRAM 書き込み完了まで R800 側の制御を保持する
-	assign w_active			= r800_active || ff_post_busy;
+	//	ライトキューに残りがある間は CPU 切替後も SSRAM 書き込み完了まで R800 側の制御を保持する
+	assign w_wq_busy		= ff_wq_count != 2'd0;
+	assign w_active			= r800_active || w_wq_busy;
+	assign w_accept			= r800_active && bus_cs && bus_valid;
+	assign w_wq_space		= ff_wq_count != 2'd2;
+	assign w_wq_push		= !ff_valid_clear_active && r800_active && ff_state == c_check && ff_write && w_wq_space;
+	assign w_wq_pop			= ff_wq_state == c_wq_wait && sram_ready;
+	//	ラインフィルはライトキューが空になってから行う (キュー内の書き込みを含むデータを読むため)
+	assign w_fill_go		= ff_state == c_fill_issue && !w_wq_busy && ff_wq_state == c_wq_idle;
+	assign w_read_hit		= ff_state == c_check && !ff_write && w_hit_any;
 	assign w_fill_last		= ff_state == c_fill_data && sram_burst_rdata_en;
-	assign w_update_hit		= ff_state == c_write_wait && sram_ready && ff_lookup_valid[ff_victim] &&
-								w_lookup_line[ff_victim][63+c_tag_bits:64] == w_tag;
-	assign w_updated_line	= (w_lookup_line[ff_victim][63:0] & ~(64'hFF << {ff_address[2:0], 3'b000})) |
+	assign w_write_hit		= w_wq_push && w_hit_any;
+	assign w_write_way		= w_fill_last ? ff_victim : w_hit_way;
+	assign w_updated_line	= (w_hit_line & ~(64'hFF << {ff_address[2:0], 3'b000})) |
 								({56'd0, ff_wdata} << {ff_address[2:0], 3'b000});
 	assign w_ram_write_data	= w_fill_last ? {w_tag, sram_burst_rdata} :
 											{w_tag, w_updated_line};
-	assign w_ram_write		= w_fill_last || w_update_hit;
-	assign w_ram_enable		= (ff_state == c_lookup) || w_ram_write;
+	assign w_ram_write		= w_fill_last || w_write_hit;
+	//	c_idle では要求アドレスで直接ルックアップし、次の c_check で判定する
+	assign w_ram_set		= (ff_state == c_idle) ? w_bus_set : w_set;
 
 	generate
 		for( way = 0; way < 4; way = way + 1 ) begin: g_cache_way
@@ -135,9 +161,9 @@ module r800_cache #(
 				.c_data_bits	( 64+c_tag_bits				)
 			) u_ram (
 				.clk			( clk						),
-				.enable			( w_ram_enable && (ff_state == c_lookup || ff_victim == way)),
+				.enable			( (ff_state == c_idle) || (w_ram_write && w_write_way == way) ),
 				.write_enable	( w_ram_write				),
-				.address		( w_set						),
+				.address		( w_ram_set					),
 				.write_data		( w_ram_write_data			),
 				.read_data		( w_lookup_line[way]		)
 			);
@@ -145,8 +171,11 @@ module r800_cache #(
 	endgenerate
 
 	assign w_set					= ff_address[c_set_bits+2:3];
+	assign w_bus_set				= bus_address[c_set_bits+2:3];
 	assign w_valid_bank				= w_set[c_set_bits-1:c_valid_row_bits];
 	assign w_valid_row				= w_set[c_valid_row_bits-1:0];
+	assign w_bus_valid_bank			= w_bus_set[c_set_bits-1:c_valid_row_bits];
+	assign w_bus_valid_row			= w_bus_set[c_valid_row_bits-1:0];
 	assign w_valid_fill_data		= ff_lookup_valid_row | (16'h0001 << {w_valid_bank, ff_victim});
 	assign cache_ready				= !ff_valid_clear_active;
 	assign w_tag					= ff_address[21:c_set_bits+3];
@@ -165,6 +194,7 @@ module r800_cache #(
 															w_used_way == 2'd2 ? { 1'b1, ff_lookup_plru[1], 1'b0 } :
 															{ 1'b0, ff_lookup_plru[1], 1'b0 };
 	assign w_hit_line				= w_lookup_line[w_hit_way][63:0];
+	assign w_hit_byte				= w_hit_line[ff_address[2:0]*8 +: 8];
 	assign debug_hit_count			= ff_hit_count;
 	assign debug_miss_count			= ff_miss_count;
 	assign debug_fill_wait_cycles	= ff_fill_wait_cycles;
@@ -180,9 +210,9 @@ module r800_cache #(
 		else if( ff_state == c_fill_data && sram_burst_rdata_en ) begin
 			ff_valid[w_valid_row] <= w_valid_fill_data;
 		end
-		else if( ff_state == c_lookup ) begin
-			ff_lookup_valid_row <= ff_valid[w_valid_row];
-			ff_lookup_valid <= ff_valid[w_valid_row] >> {w_valid_bank, 2'b00};
+		else if( ff_state == c_idle ) begin
+			ff_lookup_valid_row <= ff_valid[w_bus_valid_row];
+			ff_lookup_valid <= ff_valid[w_bus_valid_row] >> {w_bus_valid_bank, 2'b00};
 		end
 	end
 
@@ -207,28 +237,86 @@ module r800_cache #(
 		end
 	end
 
-	//	ライトは c_check で受理して即応答し、SSRAM への書き込みはバックグラウンドで行う
+	//	リードヒットは c_check で即応答する。ライトは c_check でキューに積んで即応答する
 	assign bus_ready		= !w_active ? sram_ready :
 								(!ff_valid_clear_active && r800_active &&
-								 (ff_state == c_response || (ff_state == c_check && ff_write)));
-	assign bus_rdata		= !w_active ? sram_rdata : ff_read_data;
+								 (w_read_hit || w_wq_push || ff_state == c_response));
+	assign bus_rdata		= !w_active ? sram_rdata :
+								(ff_state == c_check) ? w_hit_byte : ff_read_data;
 	assign bus_rdata_en		= !w_active ? sram_rdata_en :
-											(!ff_valid_clear_active && ff_state == c_response && !ff_write);
+								(!ff_valid_clear_active && r800_active && (w_read_hit || (ff_state == c_response && !ff_write)));
 	assign sram_cs			= !w_active ? bus_cs :
-										(!ff_valid_clear_active && (ff_state == c_write_issue || ff_state == c_fill_issue));
+								(!ff_valid_clear_active && (ff_wq_state == c_wq_issue || w_fill_go));
 	assign sram_address		= !w_active ? bus_address :
-							  ff_write     ? ff_address : { ff_address[21:3], 3'd0 };
-	assign sram_write		= !w_active ? bus_write : ff_write;
-	assign sram_burst		= w_active && !ff_valid_clear_active && ff_state == c_fill_issue;
+							  (ff_wq_state != c_wq_idle) ? ff_wq_address[0] : { ff_address[21:3], 3'd0 };
+	assign sram_write		= !w_active ? bus_write : (ff_wq_state != c_wq_idle);
+	assign sram_burst		= w_active && !ff_valid_clear_active && w_fill_go;
 	assign sram_valid		= !w_active ? bus_valid :
-								(!ff_valid_clear_active && (ff_state == c_write_issue || ff_state == c_fill_issue));
-	assign sram_wdata		= !w_active ? bus_wdata : ff_wdata;
+								(!ff_valid_clear_active && (ff_wq_state == c_wq_issue || w_fill_go));
+	assign sram_wdata		= !w_active ? bus_wdata : ff_wq_data[0];
+
+	//	ライトキュー
+	always @( posedge clk ) begin
+		if( !reset_n ) begin
+			ff_wq_state			<= c_wq_idle;
+			ff_wq_count			<= 2'd0;
+			ff_wq_address[0]	<= 22'd0;
+			ff_wq_address[1]	<= 22'd0;
+			ff_wq_data[0]		<= 8'd0;
+			ff_wq_data[1]		<= 8'd0;
+		end
+		else if( ff_valid_clear_active ) begin
+			// hold (キャッシュ初期化中は要求を受け付けないので、キューは空)
+		end
+		else begin
+			case( ff_wq_state )
+			c_wq_idle: begin
+				if( w_wq_busy ) begin
+					ff_wq_state <= c_wq_issue;
+				end
+			end
+			c_wq_issue: begin
+				if( sram_ready ) begin
+					ff_wq_state <= c_wq_wait;
+				end
+			end
+			c_wq_wait: begin
+				if( sram_ready ) begin
+					ff_wq_state <= c_wq_idle;
+				end
+			end
+			default: begin
+				ff_wq_state <= c_wq_idle;
+			end
+			endcase
+
+			if( w_wq_pop ) begin
+				ff_wq_address[0]	<= ff_wq_address[1];
+				ff_wq_data[0]		<= ff_wq_data[1];
+			end
+			if( w_wq_push ) begin
+				if( w_wq_pop ? (ff_wq_count == 2'd1) : (ff_wq_count == 2'd0) ) begin
+					ff_wq_address[0]	<= ff_address;
+					ff_wq_data[0]		<= ff_wdata;
+				end
+				else begin
+					ff_wq_address[1]	<= ff_address;
+					ff_wq_data[1]		<= ff_wdata;
+				end
+			end
+			if( w_wq_push && !w_wq_pop ) begin
+				ff_wq_count <= ff_wq_count + 2'd1;
+			end
+			else if( !w_wq_push && w_wq_pop ) begin
+				ff_wq_count <= ff_wq_count - 2'd1;
+			end
+		end
+	end
 
 	always @( posedge clk ) begin
 		if( !reset_n ) begin
 			ff_state			<= c_idle;
 			ff_active_d			<= 1'b0;
-			ff_post_busy		<= 1'b0;
 			ff_address			<= 22'd0;
 			ff_wdata			<= 8'd0;
 			ff_write			<= 1'b0;
@@ -261,49 +349,38 @@ module r800_cache #(
 			else if( w_active ) begin
 				case( ff_state )
 				c_idle: begin
-					if( r800_active && bus_cs && bus_valid ) begin
+					ff_lookup_plru		<= ff_plru[w_bus_set];
+					if( w_accept ) begin
 						ff_address		<= bus_address;
 						ff_wdata		<= bus_wdata;
 						ff_write		<= bus_write;
-						ff_state		<= c_lookup;
+						ff_state		<= c_check;
 					end
-				end
-				c_lookup: begin
-					ff_lookup_plru		<= ff_plru[w_set];
-					ff_state			<= c_check;
 				end
 				c_check: begin
-					if( w_hit_any ) begin
-						ff_plru[w_set]		<= w_plru_update;
+					if( !r800_active ) begin
+						//	要求元が切り替わった (応答できないので破棄する)
+						ff_state			<= c_idle;
 					end
-					if( ff_write ) begin
-						ff_victim			<= w_hit_way;
-						ff_post_busy		<= 1'b1;
-						ff_state			<= c_write_issue;
+					else if( ff_write ) begin
+						if( w_wq_space ) begin
+							if( w_hit_any ) begin
+								ff_plru[w_set]	<= w_plru_update;
+							end
+							ff_state		<= c_release;
+						end
 					end
 					else if( w_hit_any ) begin
-						ff_read_data		<= w_hit_line[ff_address[2:0]*8 +: 8];
-						ff_state			<= c_response;
+						ff_plru[w_set]		<= w_plru_update;
+						ff_state			<= c_release;
 					end
 					else begin
 						ff_victim			<= w_replace_way;
 						ff_state			<= c_fill_issue;
 					end
 				end
-				c_write_issue: begin
-					if( sram_ready ) begin
-						ff_state			<= c_write_wait;
-					end
-				end
-				c_write_wait: begin
-					if( sram_ready ) begin
-						//	応答は c_check で済んでおり、要求も取り下げ済みなので直接 c_idle へ戻る
-						ff_post_busy		<= 1'b0;
-						ff_state			<= c_idle;
-					end
-				end
 				c_fill_issue: begin
-					if( sram_ready ) begin
+					if( w_fill_go && sram_ready ) begin
 						ff_state			<= c_fill_data;
 					end
 				end

@@ -159,6 +159,10 @@ module cr800 (
 	reg				oldnmi_n;
 
 	wire	[15:0]	id16;
+	wire			add16;
+	wire	[15:0]	add16_rhs;
+	wire	[16:0]	add16_sum;
+	wire	[12:0]	add16_low;
 	wire	[7:0]	save_mux;
 
 	reg		[2:0]	tstate;
@@ -709,6 +713,13 @@ module cr800 (
 					f[flag_c] <= f_out[0];
 				end
 			end
+			if( add16 ) begin
+				f[flag_y] <= add16_sum[13];
+				f[flag_h] <= add16_low[12];
+				f[flag_x] <= add16_sum[11];
+				f[flag_n] <= 1'b0;
+				f[flag_c] <= add16_sum[16];
+			end
 			if( t_res == 1'b1 && i_inrc == 1'b1 ) begin
 				f[flag_h] <= 1'b0;
 				f[flag_n] <= 1'b0;
@@ -849,8 +860,16 @@ module cr800 (
 		end
 	end
 
+	//	R800 ADD HL/IX/IY,ss : 16bit addition in the M1 cycle ( T3 )
+	assign add16		= ( iset == 2'b00 && mcycle == 3'd1 && tstate == 3'd3 && (ir & 8'hCF) == 8'h09 );
+	assign add16_rhs	= ( ir[5:4] == 2'b11 ) ? sp : regbusb;
+	assign add16_sum	= { 1'b0, regbusa } + { 1'b0, add16_rhs };
+	assign add16_low	= { 1'b0, regbusa[11:0] } + { 1'b0, add16_rhs[11:0] };
+
 	assign regaddra	=
 			multiply_commit ? { multiply_bank, multiply_commit_step ? 2'b01 : 2'b10 }:
+			( add16 && xy_state == 2'd0 ) ? { alternate, 2'b10 }:
+			add16 ? { xy_state[1], 2'b11 }:
 			// 16 bit increment/decrement
 			( (tstate == 3'd2 || (tstate == 3'd3 && mcycle == 3'd1 && incdec_16[2])) && xy_state       == 2'd0 ) ? { alternate, incdec_16[1:0] }:
 			( (tstate == 3'd2 || (tstate == 3'd3 && mcycle == 3'd1 && incdec_16[2])) && incdec_16[1:0] == 2'd2 ) ? { xy_state[1], 2'b11 }:
@@ -861,6 +880,8 @@ module cr800 (
 			regaddra_r;
 
 	assign regaddrb	=
+			( add16 && ir[5:4] == 2'b10 ) ? regaddra:
+			add16 ? { alternate, ir[5:4] }:
 			// ex hl,dl
 			( exchangedh && tstate == 3'd3 ) ? { alternate, 2'b01 }:
 			// bus b
@@ -900,15 +921,17 @@ module cr800 (
 	endfunction
 
 	//	ED 6B : H is written together with L ( HL = EB6Bh on FS-A1GT )
-	assign regweh = multiply_commit ? 1'b1 : (!multiply_busy && func_regwe( tstate, save_alu_r, auto_wait_t1, alu_op_r, read_to_reg_r, exchangedh, incdec_16, wait_n, mcycle, r800_ed6b_l | ~read_to_reg_r[0] ));
-	assign regwel = multiply_commit ? 1'b1 : (!multiply_busy && func_regwe( tstate, save_alu_r, auto_wait_t1, alu_op_r, read_to_reg_r, exchangedh, incdec_16, wait_n, mcycle,  read_to_reg_r[0] ));
+	assign regweh = multiply_commit ? 1'b1 : (!multiply_busy && add16) ? 1'b1 : (!multiply_busy && func_regwe( tstate, save_alu_r, auto_wait_t1, alu_op_r, read_to_reg_r, exchangedh, incdec_16, wait_n, mcycle, r800_ed6b_l | ~read_to_reg_r[0] ));
+	assign regwel = multiply_commit ? 1'b1 : (!multiply_busy && add16) ? 1'b1 : (!multiply_busy && func_regwe( tstate, save_alu_r, auto_wait_t1, alu_op_r, read_to_reg_r, exchangedh, incdec_16, wait_n, mcycle,  read_to_reg_r[0] ));
 
 	assign regdih	= multiply_commit ? (multiply_commit_step ? multiply_product[31:24] : multiply_product[15:8]) :
+					  add16 ? add16_sum[15:8] :
 					  ( incdec_16[2] && ((tstate == 3'd2 && mcycle != 3'd1) || (tstate == 3'd3 && mcycle == 3'd1)) ) ? id16[15:8] :
 					  ( exchangedh && tstate == 3'd4 ) ? regbusa_r[15:8]:
 					  ( exchangedh && tstate == 3'd3 ) ? regbusb[15:8]:
 					  r800_ed6b_l ? 8'hEB: save_mux;
 	assign regdil	= multiply_commit ? (multiply_commit_step ? multiply_product[23:16] : multiply_product[7:0]) :
+					  add16 ? add16_sum[7:0] :
 					  ( incdec_16[2] && ((tstate == 3'd2 && mcycle != 3'd1) || (tstate == 3'd3 && mcycle == 3'd1)) ) ? id16[ 7:0] :
 					  ( exchangedh && tstate == 3'd4 ) ? regbusa_r[7:0]:
 					  ( exchangedh && tstate == 3'd3 ) ? regbusb[7:0]: save_mux;

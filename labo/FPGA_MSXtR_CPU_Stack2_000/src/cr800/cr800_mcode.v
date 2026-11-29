@@ -269,7 +269,7 @@ module cr800_mcode (
 				func_mcycles = 3'd2;
 			8'h36, 8'h01, 8'h11, 8'h21, 8'h31, 8'hC5, 8'hD5, 
 			8'hE5, 8'hF5, 8'hC1, 8'hD1, 8'hE1, 8'hF1, 8'h34, 8'h35,
-			8'h09, 8'h19, 8'h29, 8'h39, 8'hC3, 8'h18, 8'h10,
+			8'hC3, 8'h18, 8'h10,
 			8'hC2, 8'hCA, 8'hD2, 8'hDA, 8'hE2, 8'hEA, 8'hF2, 8'hFA,
 			8'hC9, 8'hDB, 8'hD3,
 			8'hC7, 8'hCF, 8'hD7, 8'hDF, 8'hE7, 8'hEF, 8'hF7, 8'hFF:
