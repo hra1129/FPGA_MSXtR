@@ -2562,3 +2562,69 @@ disk2=yyyy2
 - cpu_test は Z80 2112 テスト + R800 1899 テスト = 4011 項目。FS-A1GT と FPGA MSXtR の両方で ALL OK。
 - R800 の非公式命令の実機の動作を cpu_test/r800_undocumented.md にまとめた。診断 ROM（ed63_*, ed_nn_test, ed71*_test）は cpu_test フォルダに残してある。
 - 今後の候補: MULUW の非公式形（ED D3 / E3 とミラー）の実機の規則の調査、ED 82 / 8A / 92 / 9A（3 バイト命令）の調査。
+
+## 2026-11-29 SD 直接モードで MSX-DOS2 を起動
+
+- 症状: SD 直接モードで、MSXDOS2.SYS / COMMAND2.COM の入った FAT16 の SD カード（Nextor では起動できるもの）を使っても DOS2 が起動せず、Disk BASIC 1.0 が起動する。
+- 修正:
+  - Pico（controller\FPGA_MSXtR_Stack_Controller_002\sdcard.c）: SDSC 型カードの容量計算を `(csize+1) << (n-9)` に修正した。パーティションの開始 LBA は Pico 側では加算しない（driver.asm が MBR を解析して POFF を足す）。
+  - driver.asm: getdpb_body で ROOTN の上位バイトによる失敗判定を削除した。DPB の 1 バイトの欄は、上位が 0 でなければ FFh にする。FAT16 カーネルが DSKIO の C レジスターにセクター番号の bit16〜23 を入れて渡すので、それを扱えるようにした（WPROT チェック後の分岐先も修正）。
+  - build_dos_rom.py: gt_diskrom_fat16_v25.rom のカーネルにパッチを当てる処理を追加した（51A9h を CALL 5260h にし、ブートセクターが "FAT16" なら 4AEBh 経由でカーネル自身に MSXDOS2.SYS を読み込ませる）。冪等にしてある。
+  - 当初「カーネルはセクター番号 16 ビットなので 32MiB まで」と結論したが、誤りだった（上記の C レジスター経由で 24 ビット）。自作ローダーは不要だった。
+- テスト: test_driver.py に FAT16 のテストを追加し、dos1 / dos2 とも PASS。
+- 実機確認 (同日): SD 直接モードで MSX-DOS2 が起動した。
+
+## 2026-11-29 BOOT.INI による起動モード選択（Pico）
+
+- SD カードに `\DSK\BOOT.INI` があり、`BOOT=` に書かれたファイルが存在すれば、ディスクイメージモードで起動する。
+  - 指定できるのは DSK ファイルか SET ファイル。SET の場合は disk1 を、SET ファイルと同じフォルダからの相対パスとして解決する（拡張子がなければ .DSK、protect も反映）。
+  - BOOT.INI がない、`BOOT=` が空、指定ファイルがない、SET の解析に失敗した場合は、SD 直接モードで起動する。
+  - `;` から行末まではコメント（SET ファイルでも同じパーサーを使う）。
+  - リセットボタンでは BOOT.INI を読み直さず、現在のモードを保持する。D キーでのモード切り替えは従来どおり。
+- 対象: disk_emu.c、disk_emu.h、fpga_msxtr_controller.c、readme.md（Controller_002）、src\disk_if\readme.md。
+
+## 2026-11-29 R800 の高速化（CPU_BENCH.ROM）
+
+### ベンチマーク
+- cpu_test\cpu_bench.asm、make_bench.py、bench_build.bat で CPU_BENCH.ROM を作成した。主要な命令 22 種類について、Z80 / R800 それぞれで ROM 上で実行した場合と、本体 RAM（8000h）にコピーして実行した場合の 1 命令あたりのクロック数を表示する。
+  - 命令 112 個のブロックを 125 回まわし（14000 命令）、命令なしのベースの時間を引く。時間は S1990 のシステムタイマー（E6h/E7h、1 カウント = R800 の 28 クロック）で測る。R800 には CHGCPU 81h で切り替える。
+- A1GT の実機と比べると、FPGA の R800 は ROM 上・RAM 上のどちらも遅かった。実機の RAM 列は「理論値 × 約 1.142」（DRAM リフレッシュの分）。
+- src\test_008（新規）: RAM 上のベンチマークを ModelSim で走らせる環境。`run.bat` の後に `python bench.py`。全カーネルで約 10 分。PLUSARGS に `+stop=N`、`+trace=N` を指定できる。実機の結果と小数第 3 位まで一致する。
+
+### 修正内容
+1. **SLOT#1/#2 の R800 アクセス（cr800_inst.v の CY_R800_SLOT）**: 従来は Z80 と同じ速度（CY_SLOW）だった。実機に合わせて、M1・読み出し・書き込みとも 1 バイト約 6 R800 クロックの専用波形にした。/WR は cnt6 で下げ、cnt24 で上げる。test_001 に tb_r800_slot_timing を追加。
+2. **ライトキュー（r800_cache.v）**: SerialSRAM への書き込みを 2 段のキューに積み、CPU を待たせないようにした。c_idle で直接キャッシュを引き、読み出しヒットは c_check で組み合わせ回路のまま応答する。
+3. **ADD HL/IX/IY,ss の 1 マシンサイクル化（cr800.v、cr800_mcode.v）**: 8 ビットずつ 2 回の内部サイクルに分けず、M1 の T3 で 16 ビット加算する（add16）。フラグ H/C/X/Y を 16 ビットの結果から作り、S/Z/P は保持する。
+4. **M1 の短縮（cr800_inst.v）**: bus_valid を出すタイミングを前倒しした。
+   - メモリー読み出し: T1（CY_IDLE）でアドレスと同時に出す（SSRAM 系のデコードは組み合わせ回路のため。1clk 遅れるのは flash_cs だけ）。
+   - メモリー書き込み: CLASSIFY1 で出す。I/O は従来どおり CLASSIFY2。
+   - 応答が CLASSIFY 中に来たら ff_got_rdata / ff_got_ready に保持し、CLASSIFY2 で即終了する（w_int_done）。二重発行は ff_bus_issued で防ぐ。
+   - キャッシュヒット時の M1 が 8clk から 6clk（1 R800 クロック）になった。
+- test_007 の NG（ポステッドライト導入後）も原因を調べて修正した。
+- r800.md にキャッシュ、ADD16、bus_valid の発行タイミングの説明を追記した。
+
+### 結果（FPGA MSXtR 実機、R800 RAM 列、単位は R800 クロック）
+| 命令 | M1 短縮前 | 最終 | A1GT 実機 |
+|---|---|---|---|
+| NOP / LD A,B | 1.340 | 1.006 | 1.14 |
+| ADD HL,DE | 1.340 | 1.006 | 1.15 |
+| LD HL,nn / JP nn | 3.684 | 2.684 | 3.45 |
+| LD A,(HL) RAM | | 1.838 | 4.56 |
+| JR e | 3.346 | 2.680 | 3.45 |
+| DJNZ e | 3.512 | 2.844 | 3.41 |
+| PUSH HL+POP HL | 7.516 | 5.848 | 12.53 |
+| CALL nn+RET | 10.022 | 7.688 | 13.67 |
+| LDIR /byte | 6.162 | 4.998 | 7.98 |
+| LD A,(HL) ROM | 7.012 | 7.004 | 6.85 |
+
+- 実機より遅いのは LD A,(HL) ROM（+0.15、SLOT アクセスの波形で決まる）だけになった。ADD HL,DE は、最初の計測（ADD16 導入前）では 2.84 だった。速すぎる分は問題にしない方針。
+- テスト: cr800/test_001 全 13 項目 PASS、cr800/test_002 19616 ベクタ エラー 0、test_007 両モード OK。合成後のタイミングも問題なし。
+- 実機確認 (同日): CPU_BENCH.ROM の結果がシミュレーションと一致。turboR 対応ソフトをいくつか動かして大きな問題はなかった。
+- 動作確認用に、Ys / Ys III のゲームディスクのブートセクターに R800 へ切り替えるパッチを当てたイメージを作った（リポジトリ外）。
+  - ブート時はページ0 が RAM なので、MSXVER（002Dh）の読み出しは RDSLT、CHGCPU（0180h）の呼び出しは CALSLT でメイン ROM に対して行う必要がある（直接読むと MSXVER が 00h に見え、切り替わらない）。
+  - openMSX の Panasonic_FS-A1ST で、R800 に切り替わったまま動くことを確認した。
+
+### 今後の候補
+- LD A,(HL) ROM の +0.15 は、スロットアクセスの開始を 1clk 早めれば縮められる見込み（外部スロットの波形に影響するので保留）。
+- I/O・VDP のウェイト、SET ファイルのディスク切り替えは未実装。
+- kanji_rom の test_001 がポート不一致で失敗するのは、以前からの問題。
