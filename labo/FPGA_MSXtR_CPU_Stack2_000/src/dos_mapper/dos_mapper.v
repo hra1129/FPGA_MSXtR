@@ -66,9 +66,12 @@ module dos_mapper (
 );
 	reg		[1:0]	ff_dos_bank;
 	wire			w_disk_access;
+	wire			w_disk_window;
 
 	//	7FF1h-7FFBh: disk_if registers
-	assign w_disk_access	= bus_cs && (bus_address >= 16'h7FF1) && (bus_address <= 16'h7FFB);
+	//	7F00h-7F3Fh: disk_if data window (same as 7FF9h, for LDI/LDIR), not in bank 2
+	assign w_disk_window	= bus_cs && (bus_address[15:6] == 10'b0111_1111_00) && (ff_dos_bank != 2'd2);
+	assign w_disk_access	= (bus_cs && (bus_address >= 16'h7FF1) && (bus_address <= 16'h7FFB)) || w_disk_window;
 	assign dos_bank			= ff_dos_bank;
 	assign bus_ready		= 1'b1;
 
@@ -78,6 +81,7 @@ module dos_mapper (
 		.clk				( clk				),
 		.bus_cs				( w_disk_access		),
 		.bus_address		( bus_address[3:0]	),
+		.bus_window			( w_disk_window		),
 		.bus_write			( bus_write			),
 		.bus_valid			( bus_valid			),
 		.bus_wdata			( bus_wdata			),

@@ -179,6 +179,9 @@ typedef struct {
 } fpga_disk_info_t;
 
 bool fpga_disk_get_request( void );
+//	CS=High の間の INTR ピン (= DISK_REQ)。SPI 通信をしないので頻繁に呼んでよい
+//	古い FPGA では常に false なので、fpga_disk_get_request() や 11h の bit4 も併用すること
+bool fpga_disk_request_pin( void );
 bool fpga_disk_get_info( fpga_disk_info_t *info );
 bool fpga_disk_read_buffer( uint8_t seq, uint8_t *data );
 bool fpga_disk_write_buffer( uint8_t seq, const uint8_t *data );

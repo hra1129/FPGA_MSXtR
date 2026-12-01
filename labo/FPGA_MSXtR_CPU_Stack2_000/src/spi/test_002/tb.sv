@@ -108,6 +108,7 @@ module tb ();
 	reg				caps_led;
 	reg				kana_led;
 	reg		[255:0]	debug_signal;
+	reg				disk_req;
 
 	//	--------------------------------------------------------------------
 	//	Monitor: count bus_valid pulses and capture last transaction values
@@ -218,7 +219,8 @@ module tb ();
 		.srom_request(), .srom_operation(), .srom_address(), .srom_length(),
 		.srom_buffer_write(), .srom_buffer_index(), .srom_buffer_wdata(),
 		.srom_buffer_rdata(8'd0), .srom_done(1'b0), .srom_status(8'd0),
-		.slot1_rom_mode(slot1_rom_mode)
+		.slot1_rom_mode(slot1_rom_mode),
+		.disk_req				( disk_req					)
 	);
 
 	// --------------------------------------------------------------------
@@ -293,6 +295,7 @@ module tb ();
 		pause_led	= 1'b0;
 		caps_led	= 1'b0;
 		kana_led	= 1'b0;
+		disk_req	= 1'b0;
 		debug_signal = 256'd0;
 		test_no		= 0;
 		pass_count	= 0;
@@ -1369,6 +1372,65 @@ module tb ();
 			if( bus_valid_count != cnt_before ) $fatal(1, "SLOT#1 mode configuration leaked to MSX bus");
 			$display("[TEST %0d] PASS: 00/01/10/11 maps to physical/ASCII8/physical/ASCII16 without bus cycles", test_no);
 			pass_count = pass_count + 1;
+		end
+
+		// ================================================================
+		// Test 17: spi_intr shows DISK_REQ while CS=High
+		// ================================================================
+		test_no = 17;
+		$display( "------------------------------------------------------------" );
+		$display( "[TEST %0d] spi_intr = DISK_REQ while CS=High", test_no );
+		begin
+			bit ok;
+			ok = 1'b1;
+			disk_req = 1'b1;
+			repeat(5) @( posedge clk );
+			if( spi_intr !== 1'b1 ) begin
+				$display( "[TEST %0d] FAIL: CS=High, DISK_REQ=1 -> spi_intr=%b", test_no, spi_intr );
+				ok = 1'b0;
+			end
+			//	CS=Low にした瞬間に 0 (応答待ちと見分けがつくこと)
+			spi_cs_n = 1'b0;
+			#1;
+			if( spi_intr !== 1'b0 ) begin
+				$display( "[TEST %0d] FAIL: CS=Low right after falling edge -> spi_intr=%b", test_no, spi_intr );
+				ok = 1'b0;
+			end
+			//	応答 (19h) の spi_intr=1 が CS=High の直後に残って見えないこと
+			repeat(20) @( posedge clk );
+			disk_req = 1'b0;
+			spi_send_byte(8'h19);
+			spi_send_byte(8'h00);
+			repeat(10) @( posedge clk );
+			if( spi_intr !== 1'b1 ) begin
+				$display( "[TEST %0d] FAIL: 19h response spi_intr=%b", test_no, spi_intr );
+				ok = 1'b0;
+			end
+			spi_cs_n = 1'b1;
+			#1;
+			if( spi_intr !== 1'b0 ) begin
+				$display( "[TEST %0d] FAIL: CS=High right after rising edge, DISK_REQ=0 -> spi_intr=%b", test_no, spi_intr );
+				ok = 1'b0;
+			end
+			repeat(5) @( posedge clk );
+			if( spi_intr !== 1'b0 ) begin
+				$display( "[TEST %0d] FAIL: CS=High, DISK_REQ=0 -> spi_intr=%b", test_no, spi_intr );
+				ok = 1'b0;
+			end
+			disk_req = 1'b1;
+			#1;
+			if( spi_intr !== 1'b1 ) begin
+				$display( "[TEST %0d] FAIL: DISK_REQ rise not visible -> spi_intr=%b", test_no, spi_intr );
+				ok = 1'b0;
+			end
+			disk_req = 1'b0;
+			if( ok ) begin
+				$display( "[TEST %0d] PASS", test_no );
+				pass_count = pass_count + 1;
+			end
+			else begin
+				fail_count = fail_count + 1;
+			end
 		end
 
 		// ================================================================

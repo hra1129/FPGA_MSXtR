@@ -1236,7 +1236,9 @@ module ip_spi (
 	.spi_miso		( spi_miso			)
 	);
 
-	assign spi_intr					= ff_spi_intr;
+	//	CS=Low の間は応答の通知、CS=High の間は DISK_REQ (Pico はポーリングで要求を検知する)
+	//	CS を High にした直後は ff_spi_cs_n が追いつくまで 0 にして、前の応答が残って見えないようにする
+	assign spi_intr					= spi_cs_n ? (ff_spi_cs_n & disk_req) : ff_spi_intr;
 
 	// ---------------------------------------------------------
 	//	BUS access

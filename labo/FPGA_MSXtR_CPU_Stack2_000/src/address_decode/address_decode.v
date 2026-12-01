@@ -38,6 +38,7 @@ module address_decode (
 	input			bootrom_en,
 	input	[7:0]	primary_slot,
 	input	[7:0]	secondary_slot3,
+	input	[1:0]	dos_bank,
 	input	[7:0]	device_ppi_rdata,
 	input			device_ppi_rdata_en,
 	input			device_ppi_ready,
@@ -170,9 +171,11 @@ module address_decode (
 	assign performance_stop_cs = device_io && device_write && ( device_address[7:0] == 8'hF7 );
 	//	I/O FCh-FFh -> Memory mapper segment registers
 	assign memory_mapper_cs	= device_io & ( device_address[7:2] == 6'b111111 );
-	//	SLOT#3-2 page1: bank register 7FF0h (write only), status/FDC 7FF1h-7FFBh
+	//	SLOT#3-2 page1: bank register 7FF0h (write only), status/FDC 7FF1h-7FFBh,
+	//	data window 7F00h-7F3Fh (except DOS bank 2, whose kernel code is there)
 	assign dos_mapper_cs	= ~device_io && ( access_primary_slot == 2'd3 ) && ( access_secondary_slot3 == 2'd2 ) &&
-							(device_address[15:4] == 12'h7FF) &&
-							(((device_address[3:0] == 4'h0) && device_write) ||
-							 ((device_address[3:0] >= 4'h1) && (device_address[3:0] <= 4'hB)));
+							(((device_address[15:4] == 12'h7FF) &&
+							  (((device_address[3:0] == 4'h0) && device_write) ||
+							   ((device_address[3:0] >= 4'h1) && (device_address[3:0] <= 4'hB)))) ||
+							 ((device_address[15:6] == 10'b0111_1111_00) && (dos_bank != 2'd2)));
 endmodule

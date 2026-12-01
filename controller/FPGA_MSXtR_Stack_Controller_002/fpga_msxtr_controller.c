@@ -31,6 +31,7 @@
 // ----------------------------------------------------------------------------
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "pico/stdlib.h"
 #include "pico/multicore.h"
@@ -306,10 +307,9 @@ static void print_local_key_menu( void ) {
 	printf( "4: KanjiROM update\r\n" );
 	printf( "5: KanjiROM glyph test\r\n" );
 	printf( "6: MapperRAM test\r\n" );
-	printf( "7: KOEI slot/RAM diagnostic\r\n" );
-	printf( "8: Slot trace dump\r\n" );
-	printf( "9: Slot trace clear/re-arm\r\n" );
 	printf( "D: Disk mode toggle (BOOT.INI image <-> SD direct)\r\n" );
+	printf( "S: Select SET file (image mode)\r\n" );
+	printf( "E: Select disk in current SET file (image mode)\r\n" );
 	printf( "0: Help\r\n" );
 }
 
@@ -317,6 +317,101 @@ static void print_local_key_menu( void ) {
 static void poll_disk_request( void ) {
 	if( fpga_disk_get_request() ) {
 		disk_emu_service();
+	}
+}
+
+// ---------------------------------------------------------
+//	ms ミリ秒待つ。その間は INTR ピン (CS=High の間は DISK_REQ) を見て、要求があればすぐに処理する
+static void wait_ms_with_disk_service( uint32_t ms ) {
+	absolute_time_t until = make_timeout_time_ms( ms );
+
+	do {
+		if( fpga_disk_request_pin() ) {
+			disk_emu_service();
+		}
+	} while( !time_reached( until ) );
+}
+
+// ---------------------------------------------------------
+//	番号入力の 1 行エディタ。数字と Q を入力、[BS] で削除、[RETURN] で実行
+//	0〜count-1 を返す。Q なら -1。入力待ちの間も DISK_REQ を処理する
+static bool matrix_press( const uint8_t *now, uint8_t row, uint8_t col ) {
+	return (now[row] & (1 << col)) && !(prev_keymatrix[row] & (1 << col));
+}
+
+static int input_menu_number( int count ) {
+	static const uint8_t digit_key[10][2] = {
+		{ 0, 0 }, { 0, 1 }, { 0, 2 }, { 0, 3 }, { 0, 4 },
+		{ 0, 5 }, { 0, 6 }, { 0, 7 }, { 1, 0 }, { 1, 1 },
+	};
+	uint8_t now[ KEYBOARD_KEY_MATRIX_SIZE ];
+	char line[4];
+	int length = 0;
+	int number;
+	char ch;
+
+	printf( "> " );
+	fflush( stdout );
+	memcpy( prev_keymatrix, keymatrix, KEYBOARD_KEY_MATRIX_SIZE );
+	for( ;; ) {
+		poll_disk_request();
+		wait_ms_with_disk_service( 2 );
+		memcpy( now, keymatrix, KEYBOARD_KEY_MATRIX_SIZE );
+		ch = '\0';
+		if( matrix_press( now, 4, 6 ) ) {
+			ch = 'Q';
+		}
+		else if( matrix_press( now, 7, 5 ) ) {
+			ch = '\b';
+		}
+		else if( matrix_press( now, 7, 7 ) ) {
+			ch = '\r';
+		}
+		else {
+			for( int i = 0; i < 10; i++ ) {
+				if( matrix_press( now, digit_key[i][0], digit_key[i][1] ) ) {
+					ch = (char)('0' + i);
+					break;
+				}
+			}
+		}
+		memcpy( prev_keymatrix, now, KEYBOARD_KEY_MATRIX_SIZE );
+
+		if( ch == '\b' ) {
+			if( length > 0 ) {
+				length--;
+				printf( "\b \b" );
+			}
+		}
+		else if( ch == '\r' ) {
+			if( length == 0 ) {
+				continue;
+			}
+			printf( "\r\n" );
+			if( line[0] == 'Q' ) {
+				return -1;
+			}
+			line[ length ] = '\0';
+			number = atoi( line );
+			if( number < count ) {
+				return number;
+			}
+			printf( "Invalid number.\r\n> " );
+			length = 0;
+		}
+		else if( ch == 'Q' ) {
+			if( length == 0 ) {
+				line[ length++ ] = ch;
+				putchar( ch );
+			}
+		}
+		else if( ch != '\0' ) {
+			if( length < (int)sizeof(line) - 1 && (length == 0 || line[0] != 'Q') ) {
+				line[ length++ ] = ch;
+				putchar( ch );
+			}
+		}
+		fflush( stdout );
 	}
 }
 
@@ -342,7 +437,7 @@ int main(void) {
 		update_led_state( fpga_set_keyboard_matrix( released_matrix ) );
 		while( (keymatrix[11] & 0x01) == 0 ) {
 			poll_disk_request();
-			sleep_ms( 10 );
+			wait_ms_with_disk_service( 10 );
 		}
 	}
 	memcpy( prev_keymatrix, keymatrix, KEYBOARD_KEY_MATRIX_SIZE );
@@ -376,10 +471,9 @@ int main(void) {
 			else if( key_press( 0, 4 ) ) run_with_pico_bus( write_kanji_rom_image );
 			else if( key_press( 0, 5 ) ) run_with_pico_bus( test_kanji_rom_glyph );
 			else if( key_press( 0, 6 ) ) run_with_pico_bus( test_mapper_ram );
-			else if( key_press( 0, 7 ) ) run_with_pico_bus( test_koei_slot_ram );
-			else if( key_press( 1, 0 ) ) dump_slot_trace();
-			else if( key_press( 1, 1 ) ) arm_slot_trace();
 			else if( key_press( 3, 1 ) ) disk_emu_toggle_mode();
+			else if( key_press( 5, 0 ) ) disk_emu_select_set( input_menu_number );
+			else if( key_press( 3, 2 ) ) disk_emu_select_disk( input_menu_number );
 			poll_disk_request();
 		}
 		else {
@@ -393,7 +487,7 @@ int main(void) {
 			if( vdp_log_enabled && fpga_get_bus_owner() == BUS_OWNER_CPU ) poll_vdp_log();
 		}
 		memcpy( prev_keymatrix, keymatrix, KEYBOARD_KEY_MATRIX_SIZE );
-		sleep_ms(2);
+		wait_ms_with_disk_service( 2 );
 	}
 	return 0;
 }

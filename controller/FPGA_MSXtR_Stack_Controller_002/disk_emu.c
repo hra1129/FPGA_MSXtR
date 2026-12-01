@@ -40,6 +40,9 @@
 #define DISK_PATH_MAX			256
 #define DISK_INI_MAX			2048			//	BOOT.INI / SET ファイルの読み込み上限
 #define DISK_MAX_IMAGE_SECTORS	2880			//	ERR テーブルの大きさ (2HD まで)
+#define DISK_SET_MAX_DISKS		16				//	SET ファイルの disk1〜disk16
+#define DISK_SET_LIST_MAX		100				//	S キーで一覧にする SET ファイルの数
+#define DISK_SET_FILE_MAX		128				//	一覧にする SET ファイル名の長さ (これ以上は無視)
 
 //	DSKIO のエラーコード
 #define DISK_ERR_WPROT			0
@@ -217,38 +220,83 @@ static void boot_ini_handler( const char *key, char *value, void *context ) {
 	}
 }
 
+//	SET ファイル: title=, disks=, diskN=名前[,protect], titleN=ディスクの表示名 (N = 1〜DISK_SET_MAX_DISKS)
 typedef struct {
-	char	name[ DISK_PATH_MAX ];		//	disk1 のファイル名 (空なら記載なし)
+	char	name[ DISK_PATH_MAX ];		//	ファイル名 (空なら記載なし)
+	char	title[ DISK_EMU_TITLE_MAX ];
 	bool	protect;
-	int		disks;
+} set_disk_t;
+
+typedef struct {
+	char		title[ DISK_EMU_TITLE_MAX ];
+	int			disks;					//	disks= の値 (0 なら記載なし)
+	set_disk_t	disk[ DISK_SET_MAX_DISKS ];
+	int			count;					//	order[] の件数
+	int			order[ DISK_SET_MAX_DISKS ];	//	記載のあるディスクの disk[] の添字 (diskN の順)
 } set_info_t;
+
+static set_info_t s_set;
+
+//	今マウントしているイメージの SET ファイル (DSK を直接指定したときは空)
+static char s_set_path[ DISK_PATH_MAX ];
+
+//	key が prefix + 1〜DISK_SET_MAX_DISKS の数字なら、その番号 - 1 を返す。それ以外は -1
+static int numbered_key( const char *key, const char *prefix ) {
+	size_t prefix_len = strlen( prefix );
+	const char *p;
+	int number = 0;
+
+	if( strncasecmp( key, prefix, prefix_len ) != 0 || key[ prefix_len ] == '\0' ) {
+		return -1;
+	}
+	for( p = key + prefix_len; *p != '\0'; p++ ) {
+		if( *p < '0' || *p > '9' || number > DISK_SET_MAX_DISKS ) {
+			return -1;
+		}
+		number = number * 10 + (*p - '0');
+	}
+	return (number >= 1 && number <= DISK_SET_MAX_DISKS) ? number - 1 : -1;
+}
 
 static void set_handler( const char *key, char *value, void *context ) {
 	set_info_t *info = (set_info_t *)context;
+	set_disk_t *disk;
 	char *option;
 	char *next;
+	int index;
 
+	if( strcasecmp( key, "title" ) == 0 ) {
+		snprintf( info->title, sizeof(info->title), "%s", value );
+		return;
+	}
 	if( strcasecmp( key, "disks" ) == 0 ) {
 		info->disks = atoi( value );
 		return;
 	}
-	if( strcasecmp( key, "disk1" ) != 0 ) {
+	index = numbered_key( key, "title" );
+	if( index >= 0 ) {
+		snprintf( info->disk[ index ].title, sizeof(info->disk[ index ].title), "%s", value );
 		return;
 	}
-	//	disk1=名前[,protect]
+	index = numbered_key( key, "disk" );
+	if( index < 0 ) {
+		return;
+	}
+	//	diskN=名前[,protect]
+	disk = &info->disk[ index ];
 	option = strchr( value, ',' );
 	if( option != NULL ) {
 		*option++ = '\0';
 	}
-	snprintf( info->name, sizeof(info->name), "%s", trim( value ) );
-	info->protect = false;
+	snprintf( disk->name, sizeof(disk->name), "%s", trim( value ) );
+	disk->protect = false;
 	while( option != NULL ) {
 		next = strchr( option, ',' );
 		if( next != NULL ) {
 			*next++ = '\0';
 		}
 		if( strcasecmp( trim( option ), "protect" ) == 0 ) {
-			info->protect = true;
+			disk->protect = true;
 		}
 		option = next;
 	}
@@ -260,19 +308,113 @@ static bool file_exists( const char *path ) {
 	return f_stat( path, &info ) == FR_OK && (info.fattrib & AM_DIR) == 0;
 }
 
+//	path のファイル名部分 (拡張子なし) を out に入れる
+static void base_name( char *out, size_t size, const char *path ) {
+	const char *name = path;
+	const char *dot;
+	const char *p;
+	size_t len;
+
+	for( p = path; *p != '\0'; p++ ) {
+		if( *p == '/' || *p == '\\' ) {
+			name = p + 1;
+		}
+	}
+	dot = find_extension( name );
+	len = (dot != NULL) ? (size_t)(dot - name) : strlen( name );
+	if( len >= size ) {
+		len = size - 1;
+	}
+	memcpy( out, name, len );
+	out[ len ] = '\0';
+}
+
+//	SET ファイルを s_set に読む。記載のあるディスクの枚数を返す (読めなければ -1)
+static int set_load( const char *set_path ) {
+	int limit;
+
+	memset( &s_set, 0, sizeof(s_set) );
+	if( !ini_read( set_path, set_handler, &s_set ) ) {
+		printf( "[DISK] %s not found\r\n", set_path );
+		return -1;
+	}
+	limit = (s_set.disks > 0 && s_set.disks < DISK_SET_MAX_DISKS) ? s_set.disks : DISK_SET_MAX_DISKS;
+	for( int i = 0; i < limit; i++ ) {
+		if( s_set.disk[ i ].name[0] != '\0' ) {
+			s_set.order[ s_set.count++ ] = i;
+		}
+	}
+	return s_set.count;
+}
+
+//	s_set の index 番目 (order[] の添字) のディスクの DSK ファイルのパスを作る
+//	ディスクの名前は SET ファイルと同じフォルダからの相対パス。拡張子は省略可
+static bool set_disk_path( char *out, const char *set_path, int index ) {
+	const set_disk_t *disk = &s_set.disk[ s_set.order[ index ] ];
+	char dir[ DISK_PATH_MAX ];
+	char *sep;
+	char *back;
+
+	strcpy( dir, set_path );
+	sep = strrchr( dir, '/' );
+	back = strrchr( dir, '\\' );
+	if( sep == NULL || (back != NULL && back > sep) ) {
+		sep = back;
+	}
+	if( sep == NULL ) {
+		dir[0] = '\0';
+	}
+	else {
+		sep[1] = '\0';
+	}
+	if( !join_path( out, dir, disk->name ) ||
+		(find_extension( out ) == NULL && !replace_extension( out, out, ".DSK" )) ) {
+		printf( "[DISK] disk%d=%s: path too long\r\n", s_set.order[ index ] + 1, disk->name );
+		return false;
+	}
+	return true;
+}
+
+//	s_set の index 番目のディスクの表示名 (titleN、なければファイル名)
+static void set_disk_title( char *out, size_t size, int index ) {
+	const set_disk_t *disk = &s_set.disk[ s_set.order[ index ] ];
+
+	if( disk->title[0] != '\0' ) {
+		snprintf( out, size, "%s", disk->title );
+	}
+	else {
+		base_name( out, size, disk->name );
+	}
+}
+
+//	起動イメージ (s_image_path / s_error_path / s_image_protect / s_set_path) を設定する
+//	ファイルがなければ何も変えずに false
+static bool set_boot_image( const char *image_path, bool protect, const char *set_path ) {
+	if( !file_exists( image_path ) ) {
+		printf( "[DISK] %s not found\r\n", image_path );
+		return false;
+	}
+	if( !replace_extension( s_error_path, image_path, ".ERR" ) ) {
+		s_error_path[0] = '\0';
+	}
+	strcpy( s_image_path, image_path );
+	s_image_protect = protect;
+	snprintf( s_set_path, sizeof(s_set_path), "%s", (set_path != NULL) ? set_path : "" );
+	return true;
+}
+
 //	/DSK/BOOT.INI を読んで起動イメージを決める。イメージがあれば true
 //	SD はマウント済みのこと
 static bool load_boot_config( void ) {
 	char boot[ DISK_PATH_MAX ];
 	char path[ DISK_PATH_MAX ];
-	char dir[ DISK_PATH_MAX ];
-	set_info_t set;
-	char *sep;
-	char *back;
+	char image[ DISK_PATH_MAX ];
+	bool ok;
 
 	s_image_path[0] = '\0';
 	s_error_path[0] = '\0';
 	s_image_protect = false;
+	s_set_path[0] = '\0';
 
 	boot[0] = '\0';
 	if( !ini_read( DISK_BOOT_INI_PATH, boot_ini_handler, boot ) ) {
@@ -289,49 +431,26 @@ static bool load_boot_config( void ) {
 	}
 
 	if( has_extension( path, ".SET" ) ) {
-		memset( &set, 0, sizeof(set) );
-		if( !ini_read( path, set_handler, &set ) ) {
-			printf( "[DISK] %s not found\r\n", path );
+		//	SET ファイルのときは最初のディスク (普通は disk1) で起動する
+		ok = set_load( path ) > 0;
+		if( !ok ) {
+			printf( "[DISK] %s: no disk entry\r\n", path );
 			return false;
 		}
-		if( set.name[0] == '\0' ) {
-			printf( "[DISK] %s: disk1= is missing\r\n", path );
-			return false;
-		}
-		//	SET の disk1 は SET ファイルと同じフォルダからの相対パス。拡張子は省略可
-		strcpy( dir, path );
-		sep = strrchr( dir, '/' );
-		back = strrchr( dir, '\\' );
-		if( sep == NULL || (back != NULL && back > sep) ) {
-			sep = back;
-		}
-		sep[1] = '\0';
-		if( !join_path( path, dir, set.name ) ) {
-			printf( "[DISK] disk1=%s: path too long\r\n", set.name );
-			return false;
-		}
-		if( find_extension( path ) == NULL && !replace_extension( path, path, ".DSK" ) ) {
-			printf( "[DISK] disk1=%s: path too long\r\n", set.name );
-			return false;
-		}
-		s_image_protect = set.protect;
+		ok = set_disk_path( image, path, 0 ) &&
+			set_boot_image( image, s_set.disk[ s_set.order[0] ].protect, path );
 	}
-	else if( !has_extension( path, ".DSK" ) ) {
+	else if( has_extension( path, ".DSK" ) ) {
+		ok = set_boot_image( path, false, NULL );
+	}
+	else {
 		printf( "[DISK] BOOT=%s: not a DSK/SET file\r\n", boot );
 		return false;
 	}
-
-	if( !file_exists( path ) ) {
-		printf( "[DISK] %s not found\r\n", path );
-		s_image_protect = false;
-		return false;
+	if( ok ) {
+		printf( "[DISK] boot image %s%s\r\n", s_image_path, s_image_protect ? " (protect)" : "" );
 	}
-	if( !replace_extension( s_error_path, path, ".ERR" ) ) {
-		s_error_path[0] = '\0';
-	}
-	strcpy( s_image_path, path );
-	printf( "[DISK] boot image %s%s\r\n", s_image_path, s_image_protect ? " (protect)" : "" );
-	return true;
+	return ok;
 }
 
 // ---------------------------------------------------------
@@ -695,4 +814,180 @@ void disk_emu_print_status( void ) {
 		(s_mode == DISK_EMU_MODE_DIRECT) ? "SD direct" : "image ",
 		(s_mode == DISK_EMU_MODE_DIRECT) ? "" : (s_image_path[0] ? s_image_path : "(none)"),
 		s_ready ? 1 : 0, s_wprot ? 1 : 0, (unsigned long)s_sector_count );
+}
+
+// ---------------------------------------------------------
+//	SET ファイル / ディスクの選択 (S / E キー)
+// ---------------------------------------------------------
+typedef struct {
+	char	file[ DISK_SET_FILE_MAX ];		//	/DSK/ の中のファイル名
+	char	title[ DISK_EMU_TITLE_MAX ];
+} set_entry_t;
+
+static set_entry_t s_set_list[ DISK_SET_LIST_MAX ];
+
+static int compare_set_entry( const void *a, const void *b ) {
+	return strcasecmp( ((const set_entry_t *)a)->file, ((const set_entry_t *)b)->file );
+}
+
+//	/DSK/ 直下の *.SET を s_set_list に集めて、ファイル名順に並べる。件数を返す (失敗なら -1)
+static int list_set_files( void ) {
+	static FILINFO info;
+	DIR dir;
+	char path[ DISK_PATH_MAX ];
+	int count = 0;
+	bool overflow = false;
+
+	if( f_opendir( &dir, "/DSK" ) != FR_OK ) {
+		if( !sdcard_init_and_mount() || f_opendir( &dir, "/DSK" ) != FR_OK ) {
+			printf( "[DISK] %s not found\r\n", DISK_DIR );
+			return -1;
+		}
+		//	マウントし直したので、開いていたイメージは開き直しが必要
+		s_image_open = false;
+	}
+	while( f_readdir( &dir, &info ) == FR_OK && info.fname[0] != '\0' ) {
+		if( (info.fattrib & (AM_DIR | AM_HID | AM_SYS)) != 0 || !has_extension( info.fname, ".SET" ) ||
+			strlen( info.fname ) >= DISK_SET_FILE_MAX ) {
+			continue;
+		}
+		if( count >= DISK_SET_LIST_MAX ) {
+			overflow = true;
+			break;
+		}
+		strcpy( s_set_list[ count ].file, info.fname );
+		count++;
+	}
+	(void)f_closedir( &dir );
+	if( overflow ) {
+		printf( "[DISK] too many SET files; only %d are listed\r\n", DISK_SET_LIST_MAX );
+	}
+	qsort( s_set_list, (size_t)count, sizeof(s_set_list[0]), compare_set_entry );
+
+	for( int i = 0; i < count; i++ ) {
+		snprintf( path, sizeof(path), "%s%s", DISK_DIR, s_set_list[ i ].file );
+		memset( &s_set, 0, sizeof(s_set) );
+		if( ini_read( path, set_handler, &s_set ) && s_set.title[0] != '\0' ) {
+			snprintf( s_set_list[ i ].title, sizeof(s_set_list[ i ].title), "%s", s_set.title );
+		}
+		else {
+			base_name( s_set_list[ i ].title, sizeof(s_set_list[ i ].title), s_set_list[ i ].file );
+		}
+	}
+	return count;
+}
+
+//	イメージを差し替えてイメージモードでマウントし、MSX にディスク交換を知らせる
+static bool mount_image( const char *image_path, bool protect, const char *set_path ) {
+	if( fpga_disk_get_request() ) {
+		//	処理中の要求は今のディスクで済ませてから入れ替える
+		disk_emu_service();
+	}
+	if( !set_boot_image( image_path, protect, set_path ) ) {
+		return false;
+	}
+	s_mode = DISK_EMU_MODE_IMAGE;
+	(void)image_open();
+	send_media( true );
+	disk_emu_print_status();
+	return s_ready;
+}
+
+//	SET ファイルのディスクを選んでマウントする。1 枚だけならそれをマウントする
+//	戻り値: 1 = マウントした、0 = Q、-1 = 失敗
+static int select_disk_in_set( const char *set_path_in, disk_emu_input_t input ) {
+	char set_path[ DISK_PATH_MAX ];
+	char image[ DISK_PATH_MAX ];
+	char title[ DISK_EMU_TITLE_MAX ];
+	int count;
+	int select;
+	bool is_current;
+
+	//	マウントすると s_set_path が変わるので、写しを使う
+	snprintf( set_path, sizeof(set_path), "%s", set_path_in );
+	count = set_load( set_path );
+	if( count <= 0 ) {
+		if( count == 0 ) {
+			printf( "[DISK] %s: no disk entry\r\n", set_path );
+		}
+		return -1;
+	}
+	if( count == 1 ) {
+		select = 0;
+	}
+	else {
+		if( s_set.title[0] != '\0' ) {
+			printf( "-- %s --\r\n", s_set.title );
+		}
+		else {
+			base_name( title, sizeof(title), set_path );
+			printf( "-- %s --\r\n", title );
+		}
+		for( int i = 0; i < count; i++ ) {
+			set_disk_title( title, sizeof(title), i );
+			is_current = set_disk_path( image, set_path, i ) && strcasecmp( image, s_image_path ) == 0;
+			printf( "%d: %s%s\r\n", i, title, is_current ? " *" : "" );
+		}
+		printf( "Q: exit\r\n" );
+		select = input( count );
+		if( select < 0 ) {
+			return 0;
+		}
+	}
+	if( !set_disk_path( image, set_path, select ) ) {
+		return -1;
+	}
+	return mount_image( image, s_set.disk[ s_set.order[ select ] ].protect, set_path ) ? 1 : -1;
+}
+
+// ---------------------------------------------------------
+bool disk_emu_select_set( disk_emu_input_t input ) {
+	char path[ DISK_PATH_MAX ];
+	int count;
+	int select;
+	int result;
+
+	if( s_mode != DISK_EMU_MODE_IMAGE ) {
+		printf( "[DISK] SET selection is available in image mode only\r\n" );
+		return false;
+	}
+	for( ;; ) {
+		count = list_set_files();
+		if( count <= 0 ) {
+			if( count == 0 ) {
+				printf( "[DISK] no SET file in %s\r\n", DISK_DIR );
+			}
+			return false;
+		}
+		for( int i = 0; i < count; i++ ) {
+			snprintf( path, sizeof(path), "%s%s", DISK_DIR, s_set_list[ i ].file );
+			printf( "%d: %s%s\r\n", i, s_set_list[ i ].title, strcasecmp( path, s_set_path ) == 0 ? " *" : "" );
+		}
+		printf( "Q: exit\r\n" );
+		select = input( count );
+		if( select < 0 ) {
+			//	まだ何もマウントしていないので、元のディスクが入ったまま
+			printf( "[DISK] keep current disk\r\n" );
+			disk_emu_print_status();
+			return false;
+		}
+		snprintf( path, sizeof(path), "%s%s", DISK_DIR, s_set_list[ select ].file );
+		result = select_disk_in_set( path, input );
+		if( result > 0 ) {
+			return true;
+		}
+	}
+}
+
+// ---------------------------------------------------------
+bool disk_emu_select_disk( disk_emu_input_t input ) {
+	if( s_mode != DISK_EMU_MODE_IMAGE ) {
+		printf( "[DISK] disk selection is available in image mode only\r\n" );
+		return false;
+	}
+	if( s_set_path[0] == '\0' ) {
+		printf( "[DISK] current image is not from a SET file\r\n" );
+		return false;
+	}
+	return select_disk_in_set( s_set_path, input ) > 0;
 }

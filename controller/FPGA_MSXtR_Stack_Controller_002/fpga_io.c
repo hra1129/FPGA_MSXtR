@@ -864,6 +864,11 @@ bool fpga_slot_trace_control( uint8_t control, uint8_t trigger_value ) {
 // ---------------------------------------------------------
 //	ディスクエミュレーター (disk_if)
 // ---------------------------------------------------------
+//	CS=High の間、FPGA は INTR に DISK_REQ を出す
+bool fpga_disk_request_pin( void ) {
+	return gpio_get( SPI0_INTR_PIN );
+}
+
 //	05h の応答 bit3 = DISK_REQ
 bool fpga_disk_get_request( void ) {
 	uint8_t cmd;

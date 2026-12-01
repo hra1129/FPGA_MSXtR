@@ -35,8 +35,10 @@ R_DRIVE   := 0x7FF3
 R_MEDIA   := 0x7FF4
 R_SECTOR  := 0x7FF5             ; ..7FF8h, 32-bit LE
 R_DATA    := 0x7FF9
+R_WIN     := 0x7F00             ; ..7F3Fh, DATA window for LDI (IFVER 02h)
 R_ERRCODE := 0x7FFA
 R_IFVER   := 0x7FFB
+IFVER     := 0x02
 
 CMD_RSTPTR := 0x00
 CMD_READ   := 0x01
@@ -238,15 +240,16 @@ xi_fb:
         pop     bc
 xi_core:
         push    bc
-        ld      bc, 512
-xi_loop:
-        ld      a, [R_DATA]
-        ld      [hl], a
-        inc     hl
-        dec     bc
-        ld      a, b
-        or      a, c
-        jr      nz, xi_loop
+        push    de
+        ex      de, hl                  ; DE = destination
+        ld      a, 8                    ; 8 x 64 bytes
+xi_blk:
+        ld      hl, R_WIN
+        call    ldi64                   ; DATA window -> (DE)
+        dec     a
+        jr      nz, xi_blk
+        ex      de, hl                  ; HL = destination + 512
+        pop     de
         pop     bc
         ret
 
@@ -283,16 +286,26 @@ xo_fb:
         pop     bc
 xo_core:
         push    bc
-        ld      bc, 512
-xo_loop:
-        ld      a, [hl]
-        ld      [R_DATA], a
-        inc     hl
-        dec     bc
-        ld      a, b
-        or      a, c
-        jr      nz, xo_loop
+        push    de
+        ld      a, 8                    ; 8 x 64 bytes
+xo_blk:
+        ld      de, R_WIN
+        call    ldi64                   ; (HL) -> DATA window
+        dec     a
+        jr      nz, xo_blk
+        pop     de
         pop     bc
+        ret
+
+;---------------------------------------------------------------------
+; ldi64: 64 x LDI.  Every address of the DATA window (7F00h-7F3Fh)
+; advances the same 512-byte buffer pointer, so (HL)->(DE) moves 64
+; bytes in or out of the buffer.  BC is clobbered, A is kept.
+;---------------------------------------------------------------------
+ldi64:
+        repeat  i, 64
+                ldi
+        endr
         ret
 
         space   (A_INIHRD - $), 0
@@ -317,7 +330,7 @@ xo_loop:
 ; (Z = held): with one physical drive, L = 2 normally, L = 1
 ; with CONTROL.
 ;
-; Without the interface (IFVER /= 01h) DRIVES returns L = 0:
+; Without the interface (IFVER /= 02h) DRIVES returns L = 0:
 ; this ROM then contributes no drives at all.  (Validated in
 ; the fork openMSX splice environment on the bootable V9
 ; kernel build: the machine reaches Disk BASIC with 0 drives
@@ -331,7 +344,7 @@ drives_body:
         push    af                      ; entry AF (incl. Z)
         call    WA_HELPER               ; IX = work area
         ld      a, [R_IFVER]
-        cp      a, 1
+        cp      a, IFVER
         jr      z, drv_present
         pop     af
         ld      l, 0
@@ -370,7 +383,7 @@ ie_zero:
         inc     hl
         djnz    ie_zero
         ld      a, [R_IFVER]
-        cp      a, 1
+        cp      a, IFVER
         jr      nz, ie_reg
         set     0, [ix+0]               ; IFPRESENT = 1
 ie_reg:

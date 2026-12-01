@@ -1,60 +1,60 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<Module name="fpga_msxtr_cpu_stack2" Register="31" Alu="7" Lut="59" T_Register="6970(31)" T_Alu="920(7)" T_Lut="13437(59)" T_MULTALU27X18="1(0)" T_MULT12X12="1(0)" T_Bsram="32(0)">
- <SubModule name="u_pll" T_Register="100(0)" T_Alu="18(0)" T_Lut="169(0)" T_Bsram="1(0)">
+<Module name="fpga_msxtr_cpu_stack2" Register="31" Alu="7" Lut="58" T_Register="6970(31)" T_Alu="919(7)" T_Lut="13453(58)" T_MULTALU27X18="1(0)" T_MULT12X12="1(0)" T_Bsram="32(0)">
+ <SubModule name="u_pll" T_Register="100(0)" T_Alu="18(0)" T_Lut="179(0)" T_Bsram="1(0)">
   <SubModule name="u_pll"/>
-  <SubModule name="u_pll_init" Register="100" Alu="18" Lut="169" Bsram="1" T_Register="100(100)" T_Alu="18(18)" T_Lut="169(169)" T_Bsram="1(1)"/>
+  <SubModule name="u_pll_init" Register="100" Alu="18" Lut="179" Bsram="1" T_Register="100(100)" T_Alu="18(18)" T_Lut="179(179)" T_Bsram="1(1)"/>
  </SubModule>
- <SubModule name="u_vdp_logger" Register="148" Alu="138" Lut="29" T_Register="148(148)" T_Alu="138(138)" T_Lut="30(29)" T_Bsram="3(0)">
+ <SubModule name="u_vdp_logger" Register="148" Alu="138" Lut="29" T_Register="148(148)" T_Alu="138(138)" T_Lut="31(29)" T_Bsram="3(0)">
   <SubModule name="SRAM_D" Bsram="1" T_Bsram="1(1)"/>
-  <SubModule name="SRAM_C" Lut="1" Bsram="2" T_Lut="1(1)" T_Bsram="2(2)"/>
+  <SubModule name="SRAM_C" Lut="2" Bsram="2" T_Lut="2(2)" T_Bsram="2(2)"/>
  </SubModule>
- <SubModule name="u_slot_trace" Register="104" Alu="56" Lut="159" Bsram="4" T_Register="104(104)" T_Alu="56(56)" T_Lut="159(159)" T_Bsram="4(4)"/>
- <SubModule name="u_controller_spi" Register="839" Alu="16" Lut="1488" T_Register="877(839)" T_Alu="16(16)" T_Lut="1527(1488)">
+ <SubModule name="u_slot_trace" Register="104" Alu="56" Lut="162" Bsram="4" T_Register="104(104)" T_Alu="56(56)" T_Lut="162(162)" T_Bsram="4(4)"/>
+ <SubModule name="u_controller_spi" Register="839" Alu="16" Lut="1447" T_Register="877(839)" T_Alu="16(16)" T_Lut="1486(1447)">
   <SubModule name="u_spi" Register="38" Lut="39" T_Register="38(38)" T_Lut="39(39)"/>
  </SubModule>
- <SubModule name="u_cmcu_inst" Register="68" Alu="11" Lut="274" T_Register="68(68)" T_Alu="11(11)" T_Lut="274(274)"/>
- <SubModule name="u_z80" Register="79" Alu="3" Lut="175" T_Register="524(79)" T_Alu="144(3)" T_Lut="2650(175)">
-  <SubModule name="u_cz80" Register="317" Alu="130" Lut="1816" T_Register="445(317)" T_Alu="141(130)" T_Lut="2475(1816)">
-   <SubModule name="u_mcode" Lut="339" T_Lut="339(339)"/>
+ <SubModule name="u_cmcu_inst" Register="68" Alu="11" Lut="303" T_Register="68(68)" T_Alu="11(11)" T_Lut="303(303)"/>
+ <SubModule name="u_z80" Register="79" Alu="3" Lut="150" T_Register="524(79)" T_Alu="143(3)" T_Lut="2643(150)">
+  <SubModule name="u_cz80" Register="317" Alu="129" Lut="1825" T_Register="445(317)" T_Alu="140(129)" T_Lut="2493(1825)">
+   <SubModule name="u_mcode" Lut="348" T_Lut="348(348)"/>
    <SubModule name="u_alu" Alu="11" Lut="11" T_Alu="11(11)" T_Lut="11(11)"/>
    <SubModule name="u_regs" Register="128" Lut="309" T_Register="128(128)" T_Lut="309(309)"/>
   </SubModule>
  </SubModule>
- <SubModule name="u_r800" Register="315" Alu="186" Lut="493" T_Register="1551(315)" T_Alu="323(186)" T_Lut="3971(493)" T_MULTALU27X18="1(0)" T_MULT12X12="1(0)" T_Bsram="9(0)">
-  <SubModule name="u_rom_cache" Register="858" Alu="32" Lut="908" Bsram="1" T_Register="858(858)" T_Alu="32(32)" T_Lut="908(908)" T_Bsram="9(1)">
+ <SubModule name="u_r800" Register="315" Alu="186" Lut="513" T_Register="1551(315)" T_Alu="323(186)" T_Lut="3990(513)" T_MULTALU27X18="1(0)" T_MULT12X12="1(0)" T_Bsram="9(0)">
+  <SubModule name="u_rom_cache" Register="858" Alu="32" Lut="927" Bsram="1" T_Register="858(858)" T_Alu="32(32)" T_Lut="927(927)" T_Bsram="9(1)">
    <SubModule name="g_rom_way[0].u_ram" Bsram="2" T_Bsram="2(2)"/>
    <SubModule name="g_rom_way[1].u_ram" Bsram="2" T_Bsram="2(2)"/>
    <SubModule name="g_rom_way[2].u_ram" Bsram="2" T_Bsram="2(2)"/>
    <SubModule name="g_rom_way[3].u_ram" Bsram="2" T_Bsram="2(2)"/>
   </SubModule>
-  <SubModule name="u_cr800" Register="250" Alu="98" Lut="1747" MULTALU27X18="1" MULT12X12="1" T_Register="378(250)" T_Alu="105(98)" T_Lut="2570(1747)" T_MULTALU27X18="1(1)" T_MULT12X12="1(1)">
-   <SubModule name="u_mcode" Lut="394" T_Lut="394(394)"/>
+  <SubModule name="u_cr800" Register="250" Alu="98" Lut="1729" MULTALU27X18="1" MULT12X12="1" T_Register="378(250)" T_Alu="105(98)" T_Lut="2550(1729)" T_MULTALU27X18="1(1)" T_MULT12X12="1(1)">
+   <SubModule name="u_mcode" Lut="368" T_Lut="368(368)"/>
    <SubModule name="u_alu" Alu="7" Lut="8" T_Alu="7(7)" T_Lut="8(8)"/>
-   <SubModule name="u_regs" Register="128" Lut="421" T_Register="128(128)" T_Lut="421(421)"/>
+   <SubModule name="u_regs" Register="128" Lut="445" T_Register="128(128)" T_Lut="445(445)"/>
   </SubModule>
  </SubModule>
- <SubModule name="u_s2026" T_Register="49(0)" T_Alu="15(0)" T_Lut="75(0)">
-  <SubModule name="u_cpu_select" Register="8" Lut="17" T_Register="8(8)" T_Lut="17(17)"/>
+ <SubModule name="u_s2026" T_Register="49(0)" T_Alu="15(0)" T_Lut="76(0)">
+  <SubModule name="u_cpu_select" Register="8" Lut="18" T_Register="8(8)" T_Lut="18(18)"/>
   <SubModule name="u_s2026_register" Register="41" Alu="15" Lut="58" T_Register="41(41)" T_Alu="15(15)" T_Lut="58(58)"/>
  </SubModule>
- <SubModule name="u_msx_slot" Register="64" Lut="189" T_Register="64(64)" T_Lut="189(189)"/>
- <SubModule name="u_dos_mapper" Register="2" Lut="11" T_Register="97(2)" T_Alu="7(0)" T_Lut="170(11)" T_Bsram="1(0)">
-  <SubModule name="u_disk_if" Register="95" Alu="7" Lut="159" Bsram="1" T_Register="95(95)" T_Alu="7(7)" T_Lut="159(159)" T_Bsram="1(1)"/>
+ <SubModule name="u_msx_slot" Register="64" Lut="210" T_Register="64(64)" T_Lut="210(210)"/>
+ <SubModule name="u_dos_mapper" Register="2" Lut="19" T_Register="97(2)" T_Alu="7(0)" T_Lut="183(19)" T_Bsram="1(0)">
+  <SubModule name="u_disk_if" Register="95" Alu="7" Lut="164" Bsram="1" T_Register="95(95)" T_Alu="7(7)" T_Lut="164(164)" T_Bsram="1(1)"/>
  </SubModule>
- <SubModule name="u_secondary_slot" Register="25" Lut="29" T_Register="25(25)" T_Lut="29(29)"/>
+ <SubModule name="u_secondary_slot" Register="25" Lut="23" T_Register="25(25)" T_Lut="23(23)"/>
  <SubModule name="u_config_rom" Register="139" Lut="475" T_Register="139(139)" T_Lut="475(475)"/>
- <SubModule name="u_kanji_rom" Register="174" Alu="32" Lut="647" Bsram="2" T_Register="174(174)" T_Alu="32(32)" T_Lut="647(647)" T_Bsram="2(2)"/>
- <SubModule name="u_ppi" Register="153" Lut="136" T_Register="153(153)" T_Lut="136(136)"/>
- <SubModule name="u_memory_mapper" Register="41" Lut="47" T_Register="41(41)" T_Lut="47(47)"/>
- <SubModule name="u_r800_cache" Register="2027" Alu="137" Lut="1939" T_Register="2027(2027)" T_Alu="137(137)" T_Lut="1939(1939)" T_Bsram="12(0)">
+ <SubModule name="u_kanji_rom" Register="174" Alu="32" Lut="665" Bsram="2" T_Register="174(174)" T_Alu="32(32)" T_Lut="665(665)" T_Bsram="2(2)"/>
+ <SubModule name="u_ppi" Register="153" Lut="137" T_Register="153(153)" T_Lut="137(137)"/>
+ <SubModule name="u_memory_mapper" Register="41" Lut="46" T_Register="41(41)" T_Lut="46(46)"/>
+ <SubModule name="u_r800_cache" Register="2027" Alu="137" Lut="1941" T_Register="2027(2027)" T_Alu="137(137)" T_Lut="1941(1941)" T_Bsram="12(0)">
   <SubModule name="g_cache_way[0].u_ram" Bsram="3" T_Bsram="3(3)"/>
   <SubModule name="g_cache_way[1].u_ram" Bsram="3" T_Bsram="3(3)"/>
   <SubModule name="g_cache_way[2].u_ram" Bsram="3" T_Bsram="3(3)"/>
   <SubModule name="g_cache_way[3].u_ram" Bsram="3" T_Bsram="3(3)"/>
  </SubModule>
- <SubModule name="u_ssram" Register="276" Alu="16" Lut="215" T_Register="276(276)" T_Alu="16(16)" T_Lut="215(215)"/>
- <SubModule name="u_rtc" Register="341" Lut="535" T_Register="341(341)" T_Lut="535(535)"/>
+ <SubModule name="u_ssram" Register="276" Alu="16" Lut="211" T_Register="276(276)" T_Alu="16(16)" T_Lut="211(211)"/>
+ <SubModule name="u_rtc" Register="341" Lut="476" T_Register="341(341)" T_Lut="476(476)"/>
  <SubModule name="u_pause_led" Register="3" Lut="3" T_Register="3(3)" T_Lut="3(3)"/>
- <SubModule name="u_system_flag" Register="33" Lut="27" T_Register="33(33)" T_Lut="27(27)"/>
- <SubModule name="u_ssg" Register="145" Lut="111" T_Register="145(145)" T_Lut="111(111)"/>
+ <SubModule name="u_system_flag" Register="33" Lut="41" T_Register="33(33)" T_Lut="41(41)"/>
+ <SubModule name="u_ssg" Register="145" Lut="114" T_Register="145(145)" T_Lut="114(114)"/>
 </Module>

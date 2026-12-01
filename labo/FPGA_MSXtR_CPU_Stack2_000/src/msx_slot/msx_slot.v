@@ -546,7 +546,8 @@ module msx_slot #(
 				{ 2'd2, 2'd1 }: begin
 					//	SLOT#3-2 page#1: MSX-DOS2
 					ff_slot_a				<= { 3'd3, dos_bank, w_slot_address[13:0] };
-					ff_slot_rom0_ce_n	<= ((w_slot_address[13:0] >= 14'h3FF1) && (w_slot_address[13:0] <= 14'h3FFB)) ? 1'b1 : ~slot_rfsh_n;
+					ff_slot_rom0_ce_n	<= ((w_slot_address[13:0] >= 14'h3FF1) && (w_slot_address[13:0] <= 14'h3FFB)) ? 1'b1 :
+										   ((w_slot_address[13:6] == 8'hFC) && (dos_bank != 2'd2)) ? 1'b1 : ~slot_rfsh_n;
 					ff_slot_rom1_ce_n		<= 1'b1;
 					ff_slot_sltsl0_n		<= 1'b1;
 					ff_slot_sltsl1_n		<= 1'b1;

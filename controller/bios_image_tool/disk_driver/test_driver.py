@@ -102,7 +102,7 @@ class DiskIf:
         if a == 0x7FFA:
             return self.errcode
         if a == 0x7FFB:
-            return 0x01
+            return 0x02
         return 0xFF
 
     def write(self, a, v):
@@ -142,6 +142,7 @@ class Machine:
         mem[0xFCC1] = 0x80
         self.a8 = 0xFC
         self.xfer = 0
+        self.ldi = 0
         self.m.set_input_callback(self.io_in)
         self.m.set_output_callback(self.io_out)
 
@@ -206,6 +207,22 @@ class Machine:
             elif op == 0x32 and 0x7FF2 <= ad <= 0x7FFB:
                 self.dif.write(ad, m.a)
                 m.pc = pc + 3
+            elif op == 0xED and mem[pc + 1] == 0xA0:
+                # LDI: 7F00h-7F3Fh is the DATA window (same as 7FF9h)
+                src, dst = m.hl, m.de
+                if 0x7F00 <= src <= 0x7F3F:
+                    v = self.dif.read(0x7FF9)
+                else:
+                    v = mem[src]
+                if 0x7F00 <= dst <= 0x7F3F:
+                    self.dif.write(0x7FF9, v)
+                else:
+                    assert not (0x4000 <= dst < 0x8000), "LDI into page 1"
+                    mem[dst] = v
+                m.hl, m.de, m.bc = (src + 1) & 0xFFFF, (dst + 1) & 0xFFFF, (m.bc - 1) & 0xFFFF
+                m.f = (m.f & 0xC1) | (0x04 if m.bc else 0)
+                self.ldi += 1
+                m.pc = pc + 2
             else:
                 if 0x4000 <= pc < 0x8000:
                     assert not (op == 0x7E and 0x7FF2 <= m.hl <= 0x7FFB), "indirect reg access"
@@ -261,10 +278,12 @@ check("DPB = standard 2DD", dpb == want)
 
 print("DSKIO read 4 sectors (0..3) -> 9000h")
 mc.dif.log.clear()
+mc.ldi = 0
 mc.call(SYM["DSKIO_BODY"], a=0, f=0, bc=0x04F9, de=0, hl=0x9000)
 check("Cy=0", not cy(m))
 check("data", bytes(m.memory[0x9000:0x9000 + 4 * 512]) == img[0:4 * 512])
 check("log 0..3", mc.dif.log == [("RD", i) for i in range(4)])
+check("LDI window used for all bytes", mc.ldi == 4 * 512)
 check("work area intact", m.memory[WA] & 3 == 3)
 
 print("DSKIO read 3 sectors (5..7) -> 5000h (page 1 via SECBUF)")

@@ -283,7 +283,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/FPGA_MSXtR_CPU_Stack2.v",
-                "InstLine": 1083,
+                "InstLine": 1084,
                 "InstName": "u_dos_mapper",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/dos_mapper/dos_mapper.v",
                 "ModuleLine": 35,
@@ -291,17 +291,17 @@
                 "SubInsts": [
                     {
                         "InstFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/dos_mapper/dos_mapper.v",
-                        "InstLine": 75,
+                        "InstLine": 78,
                         "InstName": "u_disk_if",
                         "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/disk_if/disk_if.v",
-                        "ModuleLine": 47,
+                        "ModuleLine": 48,
                         "ModuleName": "disk_if"
                     }
                 ]
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/FPGA_MSXtR_CPU_Stack2.v",
-                "InstLine": 1118,
+                "InstLine": 1119,
                 "InstName": "u_secondary_slot",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/secondary_slot/secondary_slot.v",
                 "ModuleLine": 34,
@@ -309,7 +309,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/FPGA_MSXtR_CPU_Stack2.v",
-                "InstLine": 1142,
+                "InstLine": 1143,
                 "InstName": "u_config_rom",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/spi_rom/ip_spi_rom.v",
                 "ModuleLine": 27,
@@ -317,7 +317,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/FPGA_MSXtR_CPU_Stack2.v",
-                "InstLine": 1168,
+                "InstLine": 1169,
                 "InstName": "u_kanji_rom",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/kanji_rom/ip_kanji_rom.v",
                 "ModuleLine": 16,
@@ -325,7 +325,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/FPGA_MSXtR_CPU_Stack2.v",
-                "InstLine": 1223,
+                "InstLine": 1224,
                 "InstName": "u_ppi",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/ppi/ppi.v",
                 "ModuleLine": 34,
@@ -333,7 +333,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/FPGA_MSXtR_CPU_Stack2.v",
-                "InstLine": 1249,
+                "InstLine": 1250,
                 "InstName": "u_memory_mapper",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/memory_mapper/memory_mapper.v",
                 "ModuleLine": 50,
@@ -341,7 +341,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/FPGA_MSXtR_CPU_Stack2.v",
-                "InstLine": 1269,
+                "InstLine": 1270,
                 "InstName": "u_r800_cache",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/cr800/r800_cache.v",
                 "ModuleLine": 34,
@@ -383,7 +383,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/FPGA_MSXtR_CPU_Stack2.v",
-                "InstLine": 1298,
+                "InstLine": 1299,
                 "InstName": "u_ssram",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/ssram/ssram.v",
                 "ModuleLine": 34,
@@ -391,7 +391,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/FPGA_MSXtR_CPU_Stack2.v",
-                "InstLine": 1322,
+                "InstLine": 1323,
                 "InstName": "u_rtc",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/rtc/rtc.v",
                 "ModuleLine": 59,
@@ -399,7 +399,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/FPGA_MSXtR_CPU_Stack2.v",
-                "InstLine": 1339,
+                "InstLine": 1340,
                 "InstName": "u_pause_led",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/pause_led/pause_led.v",
                 "ModuleLine": 38,
@@ -407,7 +407,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/FPGA_MSXtR_CPU_Stack2.v",
-                "InstLine": 1357,
+                "InstLine": 1358,
                 "InstName": "u_system_flag",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/system_flag/system_flag.v",
                 "ModuleLine": 44,
@@ -415,7 +415,7 @@
             },
             {
                 "InstFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/FPGA_MSXtR_CPU_Stack2.v",
-                "InstLine": 1378,
+                "InstLine": 1379,
                 "InstName": "u_ssg",
                 "ModuleFile": "C:/Users/hra/Documents/github/HRA_product/FPGA_MSXtR/labo/FPGA_MSXtR_CPU_Stack2_000/src/dummy_ssg/dummy_ssg.v",
                 "ModuleLine": 34,

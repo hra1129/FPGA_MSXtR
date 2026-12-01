@@ -233,6 +233,21 @@ module tb ();
 		check( name, d, expected );
 	endtask
 
+	task automatic msx_check_no_response( input string name, input [15:0] address );
+		@( posedge clk );
+		#1;
+		bus_cs		= 1'b1;
+		bus_address	= address;
+		bus_write	= 1'b0;
+		bus_valid	= 1'b1;
+		@( posedge clk );
+		#1;
+		bus_cs		= 1'b0;
+		bus_valid	= 1'b0;
+		check( name, bus_rdata_en, 0 );
+		repeat( 2 ) @( posedge clk );
+	endtask
+
 	// --------------------------------------------------------------------
 	//	SPI master (Pico side)
 	// --------------------------------------------------------------------
@@ -403,7 +418,7 @@ module tb ();
 		repeat( 10 ) @( posedge clk );
 
 		$display( "[TEST 1] reset state / IFVER / bank register" );
-		msx_check( "IFVER", 16'h7FFB, 8'h01 );
+		msx_check( "IFVER", 16'h7FFB, 8'h02 );
 		msx_check( "7FF1h", 16'h7FF1, 8'hFF );
 		msx_check( "STATUS after reset", 16'h7FF2, 8'h20 );
 		msx_check( "ERRCODE after reset", 16'h7FFA, 8'h00 );
@@ -525,6 +540,49 @@ module tb ();
 		check( "seq after MSX reset", info[15:8], 8'h04 );
 		pico_done( 8'h04, 8'h00, ack );
 		check( "23h after MSX reset", ack, 8'h00 );
+
+		$display( "[TEST 8] data window 7F00h-7F3Fh (LDI/LDIR)" );
+		make_pattern( 8'h77 );
+		msx_write( 16'h7FF5, 8'h21 );
+		msx_write( 16'h7FF2, 8'h00 );
+		for( i = 0; i < 512; i++ ) begin
+			msx_write( 16'h7F00 + (i % 64), pattern[i] );
+		end
+		msx_check( "window write keeps SECTOR", 16'h7FF5, 8'h21 );
+		msx_check( "window write keeps STATUS", 16'h7FF2, 8'h30 );
+		msx_write( 16'h7FF2, 8'h02 );
+		pico_info( info );
+		seq = info[15:8];
+		check( "window write cmd", info[23:16], 8'h02 );
+		pico_read_buffer( seq, ack, 1 );
+		check( "window 21h ack", ack, 8'h00 );
+		pico_done( seq, 8'h00, ack );
+		make_pattern( 8'h29 );
+		msx_write( 16'h7FF2, 8'h01 );
+		pico_info( info );
+		seq = info[15:8];
+		pico_write_buffer( seq, ack );
+		check( "window 22h ack", ack, 8'h00 );
+		pico_done( seq, 8'h00, ack );
+		errors = 0;
+		for( i = 0; i < 512; i++ ) begin
+			msx_read( 16'h7F3F - (i % 64), d );
+			if( d !== pattern[i] ) begin
+				if( errors < 4 ) begin
+					$display( "[NG] WINDOW[%0d]=%02h expected %02h", i, d, pattern[i] );
+				end
+				errors++;
+			end
+		end
+		check( "window read errors", errors, 0 );
+		//	bank 2: the window is DOS2 kernel ROM, disk_if must not respond
+		msx_write( 16'h7FF0, 8'h02 );
+		msx_write( 16'h7F00, 8'hEE );
+		msx_check_no_response( "bank2 window no rdata_en", 16'h7F10 );
+		msx_write( 16'h7FF0, 8'h00 );
+		msx_check( "bank2 window ignored", 16'h7FF9, pattern[0] );
+		msx_check_no_response( "7F40h is not window", 16'h7F40 );
+		msx_check( "7F40h keeps pointer", 16'h7FF9, pattern[1] );
 
 		$display( "[TEST 7] power on reset clears READY" );
 		sys_reset_n = 1'b0;

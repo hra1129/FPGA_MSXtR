@@ -16,7 +16,7 @@ MENUキーはkeyboard matrixの転送先だけを切り替える。CPU/Picoの�
 
 - 起動時にMENUを押していなければkeyboard forwardingを有効にする。起動時にMENUを押していればPico-local modeで起動する。
 - 実行中のMENUでkeyboard forwardingとPico-local modeを切り替える。Pico-localへ切り替える際は、FPGAへ全キーreleaseを送る。
-- Pico-local modeでは以下の操作メニューを1行1項目で表示する。2/3/4キーの更新処理と5/6/7キーの診断は、実行中だけPicoへバス所有権を移し、終了後CPUへ戻す。
+- Pico-local modeでは以下の操作メニューを1行1項目で表示する。2/3/4キーの更新処理と5/6キーの診断は、実行中だけPicoへバス所有権を移し、終了後CPUへ戻す。
 - 1キーのCPU debug表示はSPI診断読出しだけを行い、所有権を切り替えない。keyboard forwarding中の3キーdebug表示と7キーVDP log切替は従来どおり。
 - command完了後にCPU所有権へ戻せなかった場合はPico所有を維持し、エラーを表示する。SerialROMが未照合の場合もCPU復帰を拒否する。
 
@@ -27,23 +27,20 @@ MENUキーはkeyboard matrixの転送先だけを切り替える。CPU/Picoの�
 4: KanjiROM update
 5: KanjiROM glyph test
 6: MapperRAM test
-7: KOEI slot/RAM diagnostic
-8: Slot trace dump
-9: Slot trace clear/re-arm
 D: Disk mode toggle (BOOT.INI image <-> SD direct)
+S: Select SET file (image mode)
+E: Select disk in current SET file (image mode)
 ```
 
 Pico-local modeで5キーを押すと、JIS1 `3441h` (漢) のD8=`A1h`/D9=`16h`に対応するSerialROM物理アドレス`0B420h`から32byteを読み、OpenMSXの漢字ROM配列と同じく先頭8byte/次の8byteを上半分の左右byte、その次の8byte/最後の8byteを下半分の左右byteとして、各8bitの0/1表記で16行表示する。この診断はPicoのSerialROM直接readを使用するため、CPUのD8h/D9hアクセス待ちや`msx_slot`のタイミングは経由しない。ROM内容・アドレスの確認用であり、CPU read timeoutの合否判定には使わない。
 
-Pico-local modeで7キーを押すと、現在のpage3でE3A0h-E3AFhを読み、続けてpage3をSLOT#3-0に切り替えて同じ領域を読み出す。その後、ゲームと同じ順序で各スロットの4000hに55h/AAhを書いて読み戻し、最初にRAMと判定されるスロットを表示する。テスト後はスロット選択状態を復元し、4000hには読み出した元の値を書き戻す。
+## スロットトレース (SPI 1Ah/1Bh)
 
-## スロットトレース (8/9キー, SPI 1Ah/1Bh)
+Pico-local modeの7キー (KOEI slot/RAM diagnostic) と8/9キー (スロットトレースのダンプ/再アーム) は削除した。FPGA側のスロットトレースと、Picoの `fpga_slot_trace_read()` / `fpga_slot_trace_control()` は残してある。
 
-FPGA (`labo/FPGA_MSXtR_CPU_Stack2_000/src/slot_trace/slot_trace.v`) は、A8h書き込み、SLOT#0/#3のFFFFh書き込み、CPU切替、MSXリセットON/OFFを1024件のリングバッファに記録する。ログはSPIリセットでのみ消え、MSXリセットでは消えない。8/9キーはSPIアクセスだけでバス所有権は切り替えない (切り替えるとCPU切替イベントが記録されるため)。
+FPGA (`labo/FPGA_MSXtR_CPU_Stack2_000/src/slot_trace/slot_trace.v`) は、A8h書き込み、SLOT#0/#3のFFFFh書き込み、CPU切替、MSXリセットON/OFFを1024件のリングバッファに記録する。ログはSPIリセットでのみ消え、MSXリセットでは消えない。
 
 - 起動時はトリガ有効、トリガ値 `A8h=22h`。トリガ成立後64件記録して凍結する。
-- 8キー: hold (記録停止) を立てて、最古から全件を `idx time[us] CPU PC type old->new` で表示する。トリガ行には `<== TRIGGER` を付ける。holdはダンプ後も維持する。
-- 9キー: ログをクリアし、トリガ `A8h=22h` で再アームする。
 - type: `A8h`=primary slot、`SSL0`/`SSL3`=FFFFh書き込み (old=書込前の値)、`CPU`=cpu_sel変化 (0:Z80 1:R800 2/3:Pico)、`RST+`/`RST-`=MSXリセットON/OFF、`MAP`=マッパー書込 (old=I/Oポート、既定では記録しない)。
 - timestampは約1µs単位の24bitカウンタ (約16.7秒で一周)。PCはその時点の選択CPUのPC。
 
@@ -66,13 +63,23 @@ FPGA の disk_if (`labo/FPGA_MSXtR_CPU_Stack2_000/src/disk_if/readme.md`) の要
 BOOT=GAME.SET     ; DSK ファイルを直接書いてもよい (BOOT=IMAGE.DSK)
 ```
 
-  - SET ファイルは同じ書式で、`disk1=名前[,protect]` のディスクで起動する (名前は SET ファイルと同じフォルダからの相対パス、拡張子 `.DSK` は省略可)。`,protect` があれば WPROT=1。`title=` / `disks=` / `disk2=` 以降は今は使わない (ディスクの入れ替えは未対応)。
+  - SET ファイルは同じ書式で、最初のディスク (普通は `disk1=`) で起動する。
+    - `title=` は S キーの一覧に出すタイトル (なければ SET のファイル名から拡張子を除いたもの)。
+    - `diskN=名前[,protect]` (N=1〜16) がディスク。名前は SET ファイルと同じフォルダからの相対パスで、拡張子 `.DSK` は省略可。`,protect` があれば WPROT=1。
+    - `titleN=` は `diskN` の表示名 (なければ `diskN` のファイル名から拡張子を除いたもの)。
+    - `disks=` があれば disk1〜disk(disks) だけを使う。番号が飛んでいてもよい (記載のある順に詰めて番号を振る)。
   - ERR ファイルは、DSK ファイルの拡張子を `.ERR` に変えたもの (`GAME1.DSK` → `GAME1.ERR`)。
 - リセットボタン: モードと起動イメージはそのままで、SD をマウントし直してイメージを開き直す (BOOT.INI は読み直さない)。
-- 要求の検知: keyboard forwarding 中は 11h の応答 bit4、Pico-local mode 中は 05h の応答 bit3 (DISK_REQ) を 2ms ごとに見る。1 なら 20h → (READ: SD から読んで 22h / WRITE: 21h で受け取って SD に書く) → 23h。
+- 要求の検知: CSn=H の間、FPGA は SPI_INTR (GPIO3) に DISK_REQ を出す。Pico は待ち時間 (メインループの 2ms 待ちなど) の間このピンをポーリングし、H になったらすぐに処理する。互換用に、keyboard forwarding 中は 11h の応答 bit4、Pico-local mode 中は 05h の応答 bit3 (DISK_REQ) も 2ms ごとに見る。1 なら 20h → (READ: SD から読んで 22h / WRITE: 21h で受け取って SD に書く) → 23h。
 - DSK イメージモード: 起動イメージを開いたままにして `f_lseek` → `f_read` / `f_write` + `f_sync`。読み取り専用属性のファイルは WPROT=1。ERR ファイル (1 セクター 1 バイト = DSKIO エラーコード) はマウント時に RAM に読む (最大 2880 セクター分)。ファイルがなければ全セクターエラーなし。flashrom の更新などで再マウントされて FIL が無効になったら、1 回だけ開き直す。
 - SD 直接モード: FatFs をアンマウントし、`disk_read` / `disk_write` で SD のセクターを直接読み書きする。先頭 (パーティションなし) または MBR の最初のパーティションのブートセクターが FAT12/16 でなければ READY=0。パーティションの開始 LBA はディスク ROM のドライバーが足すので、Pico は SD の物理セクター番号のまま扱う。
 - Dキー (Pico-local mode): DISK_REQ=0 のときだけモードを切り替え、24h で CHANGED=1 を送る。起動イメージが決まっていなければ、イメージモードに入るときに BOOT.INI を読み直す (それでもなければ READY=0)。
+- Sキー (Pico-local mode、イメージモードのみ): `/DSK/` 直下の `*.SET` をファイル名順に `番号: タイトル` で一覧表示し、最後に `Q: exit` を出す。今マウントしている SET には ` *` を付ける (最大 100 件)。
+  - 入力は 1 行エディタ。数字キーと Q を入力でき、[BS] で 1 文字消し、[RETURN] で実行する。範囲外の番号は入力し直し。入力待ちの間もディスク要求は処理する。
+  - Q: 何もマウントせずに抜ける (元のディスクが入ったまま)。
+  - SET を選んだとき、その中のディスクが 1 枚ならそれをマウントする。複数なら `番号: titleN` の一覧と `Q: exit` を出して選ぶ (今のディスクに ` *`)。この一覧の Q は SET の一覧に戻る。
+- Eキー (Pico-local mode、イメージモードのみ): 今マウントしている SET ファイルのディスクの一覧から選ぶ (Q で抜ける)。DSK を直接指定して起動したときは使えない。
+- S/E キーでディスクを入れ替えたら、24h で CHANGED=1 を送る。処理中のディスク要求があれば、それを今のディスクで済ませてから入れ替える。選んだディスクは、リセットボタンでもそのまま (BOOT.INI は読み直さない)。
 - FatFs は pico-sdk 同梱 (tinyusb) の ffconf.h を使っており `FF_USE_FASTSEEK=0` なので、fast seek は使っていない。
 
 ## BIOS / ExtROM更新

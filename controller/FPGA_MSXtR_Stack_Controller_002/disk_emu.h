@@ -49,4 +49,16 @@ bool disk_emu_toggle_mode( void );
 disk_emu_mode_t disk_emu_get_mode( void );
 void disk_emu_print_status( void );
 
+#define DISK_EMU_TITLE_MAX	64			//	SET の title= / titleN= の長さ
+
+//	番号の入力。0〜count-1 を返す。Q なら -1。入力待ちの間も DISK_REQ を処理すること
+typedef int (*disk_emu_input_t)( int count );
+
+//	S キー: /DSK/ の SET ファイルを選び、その中のディスクをマウントする (イメージモードのみ)
+//	マウントしたら CHANGED を立てて true。Q で抜けたら今のディスクのまま false
+bool disk_emu_select_set( disk_emu_input_t input );
+
+//	E キー: 今の SET ファイルの中のディスクを選んでマウントする (イメージモードのみ)
+bool disk_emu_select_disk( disk_emu_input_t input );
+
 #endif

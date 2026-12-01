@@ -39,6 +39,7 @@
 //		7FF9h	R/W: DATA (512 byte buffer window)
 //		7FFAh	R: ERRCODE
 //		7FFBh	R: IFVER
+//		7F00h-7F3Fh	R/W: DATA (same as 7FF9h, for LDI/LDIR; bank 0,1,3 only)
 //
 //	The buffer belongs to MSX while BUSY=0 and to Pico while BUSY=1,
 //	so a single port RAM with an address multiplexer is enough.
@@ -51,6 +52,7 @@ module disk_if (
 	//	MSX side
 	input			bus_cs,
 	input	[3:0]	bus_address,
+	input			bus_window,				//	1: 7F00h-7F3Fh data window (bus_address ignored)
 	input			bus_write,
 	input			bus_valid,
 	input	[7:0]	bus_wdata,
@@ -75,7 +77,7 @@ module disk_if (
 	input			disk_media_set,
 	input	[7:0]	disk_media_value
 );
-	localparam	[7:0]	IFVER		= 8'h01;
+	localparam	[7:0]	IFVER		= 8'h02;
 	localparam	[7:0]	CMD_RSTPTR	= 8'h00;
 	localparam	[7:0]	CMD_READ	= 8'h01;
 	localparam	[7:0]	CMD_WRITE	= 8'h02;
@@ -105,6 +107,8 @@ module disk_if (
 	wire			w_access;
 	wire			w_read;
 	wire			w_write;
+	wire			w_reg_write;
+	wire			w_data_sel;
 	wire			w_cmd_write;
 	wire			w_data_read;
 	wire			w_data_write;
@@ -118,9 +122,11 @@ module disk_if (
 	assign w_access			= bus_cs && bus_valid;
 	assign w_read			= w_access && !bus_write;
 	assign w_write			= w_access && bus_write;
-	assign w_cmd_write		= w_write && (bus_address == 4'h2);
-	assign w_data_read		= w_read && (bus_address == 4'h9) && !ff_busy;
-	assign w_data_write		= w_write && (bus_address == 4'h9) && !ff_busy;
+	assign w_reg_write		= w_write && !bus_window;
+	assign w_data_sel		= bus_window || (bus_address == 4'h9);
+	assign w_cmd_write		= w_reg_write && (bus_address == 4'h2);
+	assign w_data_read		= w_read && w_data_sel && !ff_busy;
+	assign w_data_write		= w_write && w_data_sel && !ff_busy;
 	assign w_done_accept	= disk_done && ff_busy && (disk_done_seq == ff_seq);
 	assign w_spi_buf_write	= disk_buf_write && ff_busy && (disk_buf_seq == ff_seq);
 
@@ -232,7 +238,7 @@ module disk_if (
 			ff_media	<= 8'd0;
 			ff_sector	<= 32'd0;
 		end
-		else if( w_write && !ff_busy ) begin
+		else if( w_reg_write && !ff_busy ) begin
 			case( bus_address )
 			4'h3:		ff_drive			<= bus_wdata;
 			4'h4:		ff_media			<= bus_wdata;
@@ -259,18 +265,23 @@ module disk_if (
 		else if( w_read ) begin
 			ff_rdata_en			<= 1'b1;
 			ff_rdata_from_buf	<= w_data_read;
-			case( bus_address )
-			4'h2:		ff_rdata <= w_status;
-			4'h3:		ff_rdata <= ff_drive;
-			4'h4:		ff_rdata <= ff_media;
-			4'h5:		ff_rdata <= ff_sector[7:0];
-			4'h6:		ff_rdata <= ff_sector[15:8];
-			4'h7:		ff_rdata <= ff_sector[23:16];
-			4'h8:		ff_rdata <= ff_sector[31:24];
-			4'hA:		ff_rdata <= { 1'b0, ff_errcode };
-			4'hB:		ff_rdata <= IFVER;
-			default:	ff_rdata <= 8'hFF;
-			endcase
+			if( bus_window ) begin
+				ff_rdata <= 8'hFF;
+			end
+			else begin
+				case( bus_address )
+				4'h2:		ff_rdata <= w_status;
+				4'h3:		ff_rdata <= ff_drive;
+				4'h4:		ff_rdata <= ff_media;
+				4'h5:		ff_rdata <= ff_sector[7:0];
+				4'h6:		ff_rdata <= ff_sector[15:8];
+				4'h7:		ff_rdata <= ff_sector[23:16];
+				4'h8:		ff_rdata <= ff_sector[31:24];
+				4'hA:		ff_rdata <= { 1'b0, ff_errcode };
+				4'hB:		ff_rdata <= IFVER;
+				default:	ff_rdata <= 8'hFF;
+				endcase
+			end
 		end
 		else begin
 			ff_rdata_en			<= 1'b0;

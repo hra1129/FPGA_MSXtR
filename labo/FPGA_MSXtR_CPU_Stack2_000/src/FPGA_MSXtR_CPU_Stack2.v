@@ -1012,6 +1012,7 @@ module fpga_msxtr_cpu_stack2 (
 	`endif
 		.primary_slot					( w_primary_slot					),
 		.secondary_slot3				( w_secondary_slot3					),
+		.dos_bank						( w_dos_bank						),
 		.device_ppi_rdata				( w_device_ppi_rdata				),
 		.device_ppi_rdata_en			( w_device_ppi_rdata_en				),
 		.device_ppi_ready				( w_device_ppi_ready				),
