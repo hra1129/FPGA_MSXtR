@@ -2628,3 +2628,29 @@ disk2=yyyy2
 - LD A,(HL) ROM の +0.15 は、スロットアクセスの開始を 1clk 早めれば縮められる見込み（外部スロットの波形に影響するので保留）。
 - I/O・VDP のウェイト、SET ファイルのディスク切り替えは未実装。
 - kanji_rom の test_001 がポート不一致で失敗するのは、以前からの問題。
+
+## 2026-12-01 SD アクセスの高速化と SET 選択メニュー
+
+### 1. データ窓 7F00h〜7F3Fh（LDI / LDIR 方式、disk_if 仕様 0.4）
+- MegaFlashROM SCC+SD の Nextor ドライバーにならい、バンク 0、1、3 の 7F00h〜7F3Fh を 512 バイトバッファへの窓（7FF9h と同じポインタ）にした。バンク 2 は DOS2 カーネルのコードがあるので ROM のまま。
+- address_decode.v（dos_mapper_cs）、msx_slot.v（ROM CE マスク 3F00h〜3F3Fh）、dos_mapper.v（w_disk_window）で `dos_bank != 2` を条件にデコードし、disk_if には bus_window で伝える。ROM CE をマスクするので R800 の ROM キャッシュ対象にもならない。
+- IFVER を 02h にした。ドライバー（controller\bios_image_tool\disk_driver\driver.asm の xi_core / xo_core）は LDI × 64 を 8 回で転送する。ERR ファイル対応などの既存機能はそのまま。
+- disk_if\test_001 を更新して PASS。実機で目に見えて速くなった。
+
+### 2. Pico メニューの整理と SET 選択（S / E キー）
+- 不要になったメニュー 7（KOEI slot/RAM diagnostic）、8（Slot trace dump）、9（Slot trace clear/re-arm）とその実行ルーチンを debugger.c / .h から削除した（fpga_io の slot_trace 関数は残した）。
+- ディスクイメージモードで次の操作を追加した（disk_emu.c の disk_emu_select_set / disk_emu_select_disk）。
+  - S: /DSK/ 直下の *.SET を一覧表示（TITLE、なければファイル名。最大 100 件）。選ぶと、ディスクが 1 枚なら自動マウント、複数ならディスク選択へ。Q は何もマウントしない。
+  - E: 現在の SET のディスク選択へ。Q はメニューを抜ける。S から入ったディスク選択の Q は SET 一覧へ戻る。
+  - ディスク名は SET に `titleN=` を追加して指定（なければ diskN のファイル名）。現在のディスクに ` *` を付ける。1 つの SET のディスクは最大 16 枚。
+  - 番号入力は 1 行エディタ（数字と Q を入力、BS で削除、RETURN で実行）。入力待ちの間もディスク要求を処理する。
+  - マウント時は処理中の要求を済ませてから入れ替え、24h でディスク交換（CHANGED）を MSX 側へ伝える。
+- load_boot_config を SET 解析の共通関数で書き直した。readme.md（Controller_002）を更新した。
+
+### 3. DISK_REQ を spi_intr ピンで通知
+- 専用 I/O ポート + INIR / OTIR 化は、Z80 では LDI 展開と同じかそれ以下、ボトルネックは Pico 側の 2ms ポーリング待ちと判断して見送った。
+- 基板の配線は変えずに、CS=H の間は未使用だった spi_intr に DISK_REQ（disk_if の BUSY）を出すようにした（ip_spi.v）。CS=H 直後の同期待ちの数クロックは L に固定し、前の応答の H が見えないようにした。
+- Pico は待ち時間（メインループの 2ms、メニュー入力中、起動時の待ち）を wait_ms_with_disk_service() に置き換え、GPIO3 をポーリングして H ならすぐ処理する（割り込みではなくポーリング）。
+- 05h / 11h の応答ビットによる確認は古い FPGA との互換用に残した。
+- spi\test_002 に TEST 17 を追加し、63/63 PASS。spi・disk_if・Controller_002 の readme に追記した。
+- 実機確認（同日）: 正常に動作し、SD アクセスが十分な速さになった。
