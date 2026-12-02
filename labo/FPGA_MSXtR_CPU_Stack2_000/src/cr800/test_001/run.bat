@@ -14,4 +14,7 @@ vsim -c tb_r800_muluw -do "run -all; quit -f"
 vsim -c tb_r800_compat_differences -do "run -all; quit -f"
 vsim -c tb_r800_slot_wait -do "run -all; quit -f"
 vsim -c tb_r800_slot_timing -do "run -all; quit -f"
+vsim -c tb_r800_vdp_io_gap -do "run -all; quit -f"
+vsim -c -gc_gap=0 tb_r800_vdp_io_gap -do "run -all; quit -f"
+vsim -c tb_r800_io_wait -do "run -all; quit -f"
 endlocal

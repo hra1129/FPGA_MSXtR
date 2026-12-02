@@ -2654,3 +2654,14 @@ disk2=yyyy2
 - 05h / 11h の応答ビットによる確認は古い FPGA との互換用に残した。
 - spi\test_002 に TEST 17 を追加し、63/63 PASS。spi・disk_if・Controller_002 の readme に追記した。
 - 実機確認（同日）: 正常に動作し、SD アクセスが十分な速さになった。
+
+## 2026-12-02 R800 動作時に漢字 BASIC の表示が崩れる件（VDP I/O ウェイト）
+- 原因: 実機 turboR の S1990 は、R800 動作時に VDP ポート（98h〜9Bh）へのアクセスの間隔を 62 R800 クロック（約 8.7µs）以上空ける（openMSX の VDPIODelay も同じ値）。FPGA 版にはこの制限がなく、LMMC などの転送が速すぎた。漢字 ROM は ready / rdata_en のハンドシェイクで待つので原因ではない。
+- 対策（cr800_inst.v）: R800 の 98h〜9Bh への I/O は、前回の VDP I/O の開始から 372clk（42.95MHz）経つまで CY_ALIGN で開始を待たせる。連続しない VDP アクセス、他の I/O、Z80 モードは遅くならない。
+- テスト: cr800\test_001 に tb_r800_vdp_io_gap を追加（VDP の間隔が 372〜384clk、間の A0h は遅れない）。全項目 PASS。r800.md に追記。
+- 実機確認（同日）: 漢字 BASIC が R800 モードで正しく表示されることを確認した。
+- 見直し（同日）: V9968 では待ちが多すぎるため、CPU 側の間隔制限をやめて V9968 カートリッジの /WAIT に任せる方式に変更した。
+  - V9968 カートリッジ（V9968_Cartridge\fpga\V9968_Cartridge_TangNano20K）は VDP アクセスごとに /WAIT を出していたが、LMMC/HMMC/LFMC 実行中で TR=0 の間の R#44 書き込みは即受け付けて取りこぼしていた（崩れの本当の原因）。TR=1 になるまで受け付けを保留し /WAIT を出し続けるようにした（vdp_command.v の color_write_hold、vdp_cpu_interface.v）。
+  - cr800_inst.v の c_vdp_gap の既定を 0（間隔制限なし）にした。/WAIT を出さない V9958 を使うときは 371 にする。
+  - テスト: V9968 側に test_top_SCREEN5_LMMC_WAIT を追加（TR をポーリングせずに port#3 / port#1 で R#44 を連続で書いても全バイト正しく書けること。保留を無効にするとタイムアウトすることも確認）。cr800\test_001 の tb_r800_vdp_io_gap を c_gap=215 / 0 の2通りで実行し、外部 I/O が /WAIT で延長されることを確認する tb_r800_io_wait を追加。全項目 PASS。
+  - 実機確認（同日）: V9968 カートリッジと CPU 側の両方を合成して確認。漢字 BASIC が R800 モードで正しく表示され、VDP アクセスが遅くなり過ぎる問題も解消した。

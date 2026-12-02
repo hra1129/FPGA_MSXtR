@@ -1163,3 +1163,218 @@ module tb_r800_slot_timing;
 		$fatal(1, "R800 SLOT timing test timed out: PC=%h", pc);
 	end
 endmodule
+
+module tb_r800_vdp_io_gap #(
+	parameter	[8:0]	c_gap = 9'd215		//	0: 間隔制限なし (既定)
+);
+	reg clk = 1'b0;
+	reg reset_n = 1'b0;
+	reg [3:0] state_count = 4'd0;
+	reg [7:0] memory [0:15];
+	wire merq_n;
+	wire iorq_n;
+	wire rd_n;
+	wire [15:0] bus_address;
+	wire [15:0] pc;
+	wire [7:0] slot_d;
+	integer clk_count = 0;
+	integer last_vdp = -1;
+	integer last_io = -1;
+	integer vdp_count = 0;
+	integer other_count = 0;
+	integer errors = 0;
+	integer gap;
+
+	always #11.64 clk = ~clk;
+	always @( posedge clk ) begin
+		clk_count <= clk_count + 1;
+		if( state_count == 4'd11 ) state_count <= 4'd0;
+		else state_count <= state_count + 4'd1;
+	end
+
+	assign slot_d = !rd_n ? memory[bus_address[3:0]] : 8'hFF;
+
+	always @( negedge iorq_n ) begin
+		if( reset_n ) begin
+			if( bus_address[7:2] == 6'b100110 ) begin
+				if( last_vdp >= 0 ) begin
+					gap = clk_count - last_vdp;
+					if( c_gap == 9'd0 ) begin
+						//	98h の前は JR/LD/OUT のフェッチで自然に空くので、連続する 99h/9Bh だけを検査する
+						if( bus_address[7:0] != 8'h98 && clk_count - last_io > 180 ) begin
+							$display("ERROR: VDP port %02h delayed %0d clk without gap limit", bus_address[7:0], clk_count - last_io);
+							errors = errors + 1;
+						end
+					end
+					else if( gap < c_gap + 1 || (bus_address[7:0] == 8'h99 && gap > c_gap + 13) ) begin
+						$display("ERROR: VDP port %02h gap %0d clk (expected %0d-%0d)", bus_address[7:0], gap, c_gap + 1, c_gap + 13);
+						errors = errors + 1;
+					end
+				end
+				else if( last_io >= 0 ) begin
+					$display("ERROR: first VDP access delayed");
+					errors = errors + 1;
+				end
+				last_vdp = clk_count;
+				vdp_count = vdp_count + 1;
+			end
+			else begin
+				if( clk_count - last_io > 180 ) begin
+					$display("ERROR: non-VDP port %02h delayed %0d clk", bus_address[7:0], clk_count - last_io);
+					errors = errors + 1;
+				end
+				other_count = other_count + 1;
+			end
+			last_io = clk_count;
+		end
+	end
+
+	cr800_inst #( .c_refresh_interval(16'hFFFF), .c_vdp_gap(c_gap) ) u_r800 (
+		.reset_n(reset_n), .clk(clk), .state_count(state_count),
+		.int_n(1'b1), .nmi_n(1'b1), .wait_n(1'b1),
+		.m1_n(), .merq_n(merq_n), .iorq_n(iorq_n), .rd_n(rd_n), .wr_n(),
+		.slot_d_oe(), .rfsh_n(), .run_req(1'b1), .run_ack(),
+		.slot_d(slot_d), .flash_cs(1'b0), .rom0_cs(1'b0), .rom0_address(19'd0), .slot12_cs(1'b1),
+		.ssram_access(1'b0), .bus_io(), .bus_write(),
+		.bus_valid(), .bus_ready(1'b0), .bus_address(bus_address),
+		.bus_wdata(), .bus_rdata(8'hFF), .bus_rdata_en(1'b0),
+		.performance_start(1'b0), .performance_stop(1'b0), .performance_signal(),
+		.pc(pc), .debug_sp(), .int_ack()
+	);
+
+	initial begin
+		memory[0] = 8'h3E;	//	LD A,55h
+		memory[1] = 8'h55;
+		memory[2] = 8'hD3;	//	OUT (98h),A
+		memory[3] = 8'h98;
+		memory[4] = 8'hD3;	//	OUT (99h),A
+		memory[5] = 8'h99;
+		memory[6] = 8'hD3;	//	OUT (A0h),A
+		memory[7] = 8'hA0;
+		memory[8] = 8'hD3;	//	OUT (9Bh),A
+		memory[9] = 8'h9B;
+		memory[10] = 8'h18;	//	JR 0000h
+		memory[11] = 8'hF4;
+		repeat(3) @( posedge clk );
+		@( negedge clk );
+		reset_n = 1'b1;
+		wait( vdp_count >= 9 );
+		#1;
+		if( other_count < 2 ) begin
+			$display("ERROR: non-VDP OUT count %0d", other_count);
+			errors = errors + 1;
+		end
+		if( errors != 0 ) $fatal(1, "R800 VDP I/O gap failed: %0d errors", errors);
+		$display("PASS: R800 VDP I/O gap c_vdp_gap=%0d, other I/O is not delayed", c_gap);
+		$finish;
+	end
+
+	initial begin
+		#400000;
+		$fatal(1, "R800 VDP I/O gap test timed out: PC=%h", pc);
+	end
+endmodule
+
+//	R800 の外部 I/O (Z80 速度サイクル) が外部 /WAIT で延長されることを確認する。
+//	V9968 カートリッジは VDP が受け付けるまで /IORQ 期間中に /WAIT を出す。
+module tb_r800_io_wait;
+	localparam integer c_hold = 200;	//	99h アクセスで /WAIT を出す期間 [clk]
+	reg clk = 1'b0;
+	reg reset_n = 1'b0;
+	reg [3:0] state_count = 4'd0;
+	reg [7:0] memory [0:15];
+	wire merq_n;
+	wire iorq_n;
+	wire rd_n;
+	wire wr_n;
+	wire [15:0] bus_address;
+	wire [15:0] pc;
+	wire [7:0] slot_d;
+	wire wait_n;
+	integer clk_count = 0;
+	integer iorq_start = 0;
+	integer wait_clk = 0;
+	integer width;
+	integer count98 = 0;
+	integer count99 = 0;
+	integer errors = 0;
+	reg [7:0] io_port;
+
+	always #11.64 clk = ~clk;
+	always @( posedge clk ) begin
+		clk_count <= clk_count + 1;
+		if( state_count == 4'd11 ) state_count <= 4'd0;
+		else state_count <= state_count + 4'd1;
+		if( !iorq_n ) wait_clk <= wait_clk + 1;
+		else wait_clk <= 0;
+	end
+
+	assign slot_d = !rd_n ? memory[bus_address[3:0]] : 8'hFF;
+	assign wait_n = !( !iorq_n && bus_address[7:0] == 8'h99 && wait_clk < c_hold );
+
+	always @( negedge iorq_n ) begin
+		iorq_start = clk_count;
+		io_port = bus_address[7:0];
+	end
+
+	always @( posedge iorq_n ) begin
+		if( reset_n ) begin
+			width = clk_count - iorq_start;
+			if( io_port == 8'h99 ) begin
+				if( width < c_hold || width > c_hold + 48 ) begin
+					$display("ERROR: OUT (99h) /IORQ width %0d clk (expected %0d-%0d)", width, c_hold, c_hold + 48);
+					errors = errors + 1;
+				end
+				count99 = count99 + 1;
+			end
+			else if( io_port == 8'h98 ) begin
+				if( width > 48 ) begin
+					$display("ERROR: OUT (98h) /IORQ width %0d clk without /WAIT", width);
+					errors = errors + 1;
+				end
+				count98 = count98 + 1;
+			end
+		end
+	end
+
+	cr800_inst #( .c_refresh_interval(16'hFFFF) ) u_r800 (
+		.reset_n(reset_n), .clk(clk), .state_count(state_count),
+		.int_n(1'b1), .nmi_n(1'b1), .wait_n(wait_n),
+		.m1_n(), .merq_n(merq_n), .iorq_n(iorq_n), .rd_n(rd_n), .wr_n(wr_n),
+		.slot_d_oe(), .rfsh_n(), .run_req(1'b1), .run_ack(),
+		.slot_d(slot_d), .flash_cs(1'b0), .rom0_cs(1'b0), .rom0_address(19'd0), .slot12_cs(1'b1),
+		.ssram_access(1'b0), .bus_io(), .bus_write(),
+		.bus_valid(), .bus_ready(1'b0), .bus_address(bus_address),
+		.bus_wdata(), .bus_rdata(8'hFF), .bus_rdata_en(1'b0),
+		.performance_start(1'b0), .performance_stop(1'b0), .performance_signal(),
+		.pc(pc), .debug_sp(), .int_ack()
+	);
+
+	initial begin
+		memory[0] = 8'h3E;	//	LD A,55h
+		memory[1] = 8'h55;
+		memory[2] = 8'hD3;	//	OUT (98h),A
+		memory[3] = 8'h98;
+		memory[4] = 8'hD3;	//	OUT (99h),A
+		memory[5] = 8'h99;
+		memory[6] = 8'h18;	//	JR 0000h
+		memory[7] = 8'hF8;
+		repeat(3) @( posedge clk );
+		@( negedge clk );
+		reset_n = 1'b1;
+		wait( count99 >= 3 );
+		#1;
+		if( count98 < 3 ) begin
+			$display("ERROR: OUT (98h) count %0d", count98);
+			errors = errors + 1;
+		end
+		if( errors != 0 ) $fatal(1, "R800 external I/O /WAIT failed: %0d errors", errors);
+		$display("PASS: R800 external I/O cycles are extended by external /WAIT");
+		$finish;
+	end
+
+	initial begin
+		#400000;
+		$fatal(1, "R800 external I/O /WAIT test timed out: PC=%h", pc);
+	end
+endmodule

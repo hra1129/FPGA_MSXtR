@@ -61,7 +61,8 @@
 //-----------------------------------------------------------------------------
 
 module cr800_inst #(
-	parameter	[15:0]	c_refresh_interval = 16'd42954	//	約1ms (42.95454MHz基準)。シミュレーション高速化用にオーバーライド可
+	parameter	[15:0]	c_refresh_interval = 16'd42954,	//	約1ms (42.95454MHz基準)。シミュレーション高速化用にオーバーライド可
+	parameter	[8:0]	c_vdp_gap = 9'd0				//	VDP I/O 開始間隔 - 1 (42.95454MHz基準)。0 で間隔制限なし
 ) (
 	input			reset_n		,	//	42.95454MHz (master clock) : 3.579545MHz x 12
 	input			clk			,
@@ -149,6 +150,7 @@ module cr800_inst #(
 	reg		[3:0]		ff_cyc_state;
 	reg		[5:0]		ff_slot_cnt;		//	CY_R800_SLOT 内の経過クロック
 	reg		[5:0]		ff_slot_gap;		//	直前の SLOT#1/#2 メモリサイクル開始からの経過クロック (63で飽和)
+	reg		[8:0]		ff_vdp_gap;			//	直前の VDP I/O (98h-9Bh) サイクル開始からの経過クロック (511で飽和)
 	reg					ff_cyc_m1;
 	reg					ff_cyc_io;
 	reg					ff_cyc_write;
@@ -343,6 +345,13 @@ module cr800_inst #(
 	wire w_kanji_io;
 	assign w_kanji_io = ff_cyc_io && !ff_cyc_m1 && ff_bus_address[7:2] == 6'b110110;
 
+	//	R800 の VDP I/O (98h-9Bh) は、前回の VDP I/O の開始から c_vdp_gap+1 clk 以上空けて開始する。
+	//	実機 turboR の S1990 は V9958 用に 62 R800 クロック (約8.7us, c_vdp_gap=371) 空ける。
+	//	V9968 カートリッジは VDP が受け付けられるまで /WAIT を出す (LMMC/HMMC/LFMC の TR=0 中の
+	//	R#44 書き込みも含む) ので、既定値 0 で間隔制限なしとし、外部 /WAIT に任せる。
+	wire w_vdp_io;
+	assign w_vdp_io = ff_cyc_io && !ff_cyc_m1 && ff_bus_address[7:2] == 6'b100110;
+
 	//	内部I/Oデバイスが応答した場合の短縮終了条件 (外部I/Oは応答が無いのでZ80速度のまま)
 	assign w_io_early_done = ff_cyc_io && !ff_cyc_m1 && ( bus_rdata_en || (ff_cyc_write && ff_bus_valid && bus_ready) );
 
@@ -377,6 +386,7 @@ module cr800_inst #(
 			ff_flash_cnt	<= 4'd0;
 			ff_slot_cnt		<= 6'd0;
 			ff_slot_gap		<= 6'd63;
+			ff_vdp_gap		<= 9'd511;
 			ff_rom_fill_index <= 3'd0;
 			ff_int_timeout	<= 7'd0;
 			ff_wait_n_i		<= 1'b1;
@@ -395,6 +405,9 @@ module cr800_inst #(
 		else begin
 			if( ff_slot_gap != 6'd63 ) begin
 				ff_slot_gap <= ff_slot_gap + 6'd1;
+			end
+			if( ff_vdp_gap != 9'd511 ) begin
+				ff_vdp_gap <= ff_vdp_gap + 9'd1;
 			end
 			case( ff_cyc_state )
 			CY_IDLE: begin
@@ -567,7 +580,10 @@ module cr800_inst #(
 						ff_cyc_state	<= CY_R800_SLOT;
 					end
 				end
-				else if( state_count == 4'd11 ) begin
+				else if( state_count == 4'd11 && (!w_vdp_io || ff_vdp_gap >= c_vdp_gap) ) begin
+					if( w_vdp_io ) begin
+						ff_vdp_gap	<= 9'd0;
+					end
 					ff_eng_t		<= 3'd1;
 					ff_cyc_state	<= CY_SLOW;
 				end
