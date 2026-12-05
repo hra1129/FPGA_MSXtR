@@ -381,11 +381,6 @@ def r800_mulub( reg_off ):
 SPECIAL_ED63 = 0x00					# runner directed test : R800 ED 63 nn nn
 
 
-def r800_ed6b( isb, out ):
-	out[O_L] = 0x6B
-	out[O_H] = 0xEB
-
-
 def r800_muluw( lo, hi ):
 	def post( isb, out ):
 		v = ( isb[O_L] | ( isb[O_H] << 8 ) ) * ( isb[lo] | ( isb[hi] << 8 ) )
@@ -423,14 +418,14 @@ def ed_specs():
 			elif z == 3:
 				#	R800 ( FS-A1GT ) : ED 63 nn nn writes H to 6363h and does not write (nn).
 				#	It is run by a directed test in the runner ( 6363h is a bank register of the
-				#	cartridge ). ED 6B nn nn does not read (nn), and sets HL to EB6Bh.
+				#	cartridge ). ED 6B nn nn does not read (nn) and sets L to 6Bh, but H depends on
+				#	the environment ( EBh / EDh / 6Bh ), so it is not tested on R800.
 				u = '(U)' if p == 2 else ''
 				if q == 0:
 					s = spec( 'LD (nn),%s%s' % ( RP_NAME[p], u ), ins + NN2, r800=p != 2,
 						r800_special=SPECIAL_ED63 if p == 2 else None )
 				elif p == 2:
-					s = spec( 'LD HL,(nn)(U)', ins + NN2, r800_sim=[0x00, 0x00, 0x00, 0x00],
-						r800_post=r800_ed6b )
+					s = spec( 'LD HL,(nn)(U)', ins + NN2, r800=False )
 				else:
 					s = spec( 'LD %s,(nn)' % RP_NAME[p], ins + NN2 )
 			elif z == 4:
