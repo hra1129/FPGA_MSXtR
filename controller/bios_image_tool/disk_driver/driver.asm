@@ -999,10 +999,10 @@ endif
 
 choice_str:
         db      0x0D, 0x0A
-        db      "1 - 2DD (720KB)", 0x0D, 0x0A
+        db      "1 - 2 sides,double track(720KB)", 0x0D, 0x0A
 if IS_DOS1 == 0
-        db      "2 - 2HD (1.44MB)", 0x0D, 0x0A
-        db      "3 - HDD (32MB)", 0x0D, 0x0A
+        db      "2 - 2 sides,high density(1.44MB)", 0x0D, 0x0A
+        db      "3 - 32MB large disk", 0x0D, 0x0A
 endif
         db      0x0D, 0x0A, 0
 

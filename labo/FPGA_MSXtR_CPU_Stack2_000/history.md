@@ -2720,3 +2720,4 @@ disk2=yyyy2
   - 純正 DOS1 ROM の FORMAT 用ブートセクターの雛形は、元のドライバー領域（バンク 3 の 7E38h〜、7F2Ah〜）にあり、こちらのドライバーで上書き済みなので流用できない。
   - 確認: openMSX の純正 FS-A1GT で、このブートセクターのディスクを「1」キーなしで起動すると、Disk BASIC 1.0（DOS1・Z80）になる。MSXDOS.SYS と COMMAND.COM を入れたディスクでは MSX-DOS version 1.8 が起動し、dir も動く。MSXDOS.SYS が無いディスクでは BASIC になる。test_driver.py は DOS2 版・DOS1 版とも PASS（DOS1 版は MSXtRFM1、DOS2 版は MSXtRFMT を送ることを確認）。Pico のビルドも警告なし。msxtr.rom を再生成した。
   - 実機確認（同日）: 「1」キーを押して Disk BASIC 1.0 で起動し、CALL FORMAT の選択肢が 2DD だけであることを確認して 2DD でフォーマット。リセット後、「1」キーを押さなくても Disk BASIC 1.0（DOS1）で起動した。
+  - CHOICE の表示を従来機に合わせて変更した: "1 - 2 sides,double track(720KB)" / "2 - 2 sides,high density(1.44MB)" / "3 - 32MB large disk"（DOS1 版は 1 だけ）。
