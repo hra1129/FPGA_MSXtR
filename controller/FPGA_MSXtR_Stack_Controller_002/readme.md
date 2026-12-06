@@ -73,6 +73,7 @@ BOOT=GAME.SET     ; DSK ファイルを直接書いてもよい (BOOT=IMAGE.DSK)
 - 要求の検知: CSn=H の間、FPGA は SPI_INTR (GPIO3) に DISK_REQ を出す。Pico は待ち時間 (メインループの 2ms 待ちなど) の間このピンをポーリングし、H になったらすぐに処理する。互換用に、keyboard forwarding 中は 11h の応答 bit4、Pico-local mode 中は 05h の応答 bit3 (DISK_REQ) も 2ms ごとに見る。1 なら 20h → (READ: SD から読んで 22h / WRITE: 21h で受け取って SD に書く) → 23h。
 - DSK イメージモード: 起動イメージを開いたままにして `f_lseek` → `f_read` / `f_write` + `f_sync`。読み取り専用属性のファイルは WPROT=1。ERR ファイル (1 セクター 1 バイト = DSKIO エラーコード) はマウント時に RAM に読む (最大 2880 セクター分)。ファイルがなければ全セクターエラーなし。flashrom の更新などで再マウントされて FIL が無効になったら、1 回だけ開き直す。
 - SD 直接モード: FatFs をアンマウントし、`disk_read` / `disk_write` で SD のセクターを直接読み書きする。先頭 (パーティションなし) または MBR の最初のパーティションのブートセクターが FAT12/16 でなければ READY=0。パーティションの開始 LBA はディスク ROM のドライバーが足すので、Pico は SD の物理セクター番号のまま扱う。
+- CALL FORMAT: SECTOR=FFFFFF01h〜FFFFFF03h の WRITE で、データ先頭が `MSXtRFMT` (DOS2 カーネル) か `MSXtRFM1` (DOS1 カーネル) のものをフォーマット要求として扱う (1=2DD 720KB、2=2HD 1.44MB、3=HDD 32MB/FAT12)。`MSXtRFM1` のときは VOL_ID のない MSX-DOS1 形式のブートセクター (MSXDOS.SYS を読むブートプログラム付き) を書く。イメージモードでは、書き込み禁止ならエラー 0。そうでなければイメージファイルをその大きさに変え、ブートセクター・FAT・ルートディレクトリを書き、ERR ファイルがあれば全セクター 0 で作り直して、24h で CHANGED=1 を送る。SD 直接モードではエラー 12。詳細は disk_if の readme §12。
 - Dキー (Pico-local mode): DISK_REQ=0 のときだけモードを切り替え、24h で CHANGED=1 を送る。起動イメージが決まっていなければ、イメージモードに入るときに BOOT.INI を読み直す (それでもなければ READY=0)。
 - Sキー (Pico-local mode、イメージモードのみ): `/DSK/` 直下の `*.SET` をファイル名順に `番号: タイトル` で一覧表示し、最後に `Q: exit` を出す。今マウントしている SET には ` *` を付ける (最大 100 件)。
   - 入力は 1 行エディタ。数字キーと Q を入力でき、[BS] で 1 文字消し、[RETURN] で実行する。範囲外の番号は入力し直し。入力待ちの間もディスク要求は処理する。

@@ -18,6 +18,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROM = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent / "bios" / "gt_diskrom_fat16_v25.rom"
 A_END = 0x7FD0
+DATA_WINDOW = 0x7F00		# disk_if DATA window 7F00h-7F3Fh (banks 0, 1, 3)
 
 VARIANTS = [
 	{
@@ -65,7 +66,18 @@ def assemble(variant):
 	size = A_END - defines["A_REGION"]
 	if len(data) != size:
 		sys.exit(f"{variant['name']}: binary size {len(data)} != region {size} (a block overflowed)")
+	code_end = symbol(variant, "CODE_END")
+	if code_end > DATA_WINDOW:
+		sys.exit(f"{variant['name']}: code ends at {code_end:04X}h, overlapping the DATA window {DATA_WINDOW:04X}h")
 	return data
+
+
+def symbol(variant, name):
+	for line in (HERE / f"driver_{variant['name']}.sym").read_text().splitlines():
+		f = line.split()
+		if len(f) == 3 and f[0].upper() == name and f[1].lower() == "equ":
+			return int(f[2].rstrip("hH"), 16)
+	sys.exit(f"{variant['name']}: symbol {name} not found")
 
 
 # DOS2 kernel (bank 0) patch: 51A9h "CALL 5243h" checks for "VOL_ID" at
@@ -95,16 +107,48 @@ KERNEL_PATCHES = [
 ]
 
 
-def patch_kernel(rom):
-	for addr, orig, new in KERNEL_PATCHES:
-		offset = addr - 0x4000
+# DOS2 kernel (bank 2) patch: the FAT16 patch reused the space of _FORMAT
+# and turned BDOS 67h into an invalid call (dispatch entry 0D39h ->
+# 029Ch), so CALL FORMAT always said "Aborted".  Bank 2 4100h-7FFFh is
+# the kernel code copied to RAM 0000h-3EFFh; 0062h-007Fh there is unused
+# (zero), so a trampoline to kfmt_body (driver, bank 0) goes there and
+# the 67h entry (RAM 0370h = ROM 4470h) is pointed at it.
+KFMT_TRAMPOLINE = 0x0062		# kernel RAM address (ROM bank 2 4162h)
+KFMT_TRAMPOLINE_MAX = 0x0080 - KFMT_TRAMPOLINE
+KFMT_DISPATCH = 0x0370			# 02A2h + 2 * 67h
+
+
+def kfmt_patches(kfmt_body):
+	code = bytes.fromhex(
+		"dde5"			# PUSH IX
+		"fde5"			# PUSH IY
+		"4f"			# LD   C,A          ; C = choice
+		"fd2a47f3"		# LD   IY,(0F347h)  ; IYH = master slot
+		"dd21") + kfmt_body.to_bytes(2, "little") + bytes.fromhex(	# LD IX,kfmt_body
+		"cd1c00"		# CALL 001Ch        ; CALSLT
+		"fde1"			# POP  IY
+		"dde1"			# POP  IX
+		"c9"			# RET
+	)
+	assert len(code) <= KFMT_TRAMPOLINE_MAX
+	bank2 = 2 * 0x4000 + 0x100		# file offset of kernel RAM address 0
+	return [
+		(bank2 + KFMT_TRAMPOLINE, bytes(len(code)), code),
+		(bank2 + KFMT_DISPATCH, bytes.fromhex("9c02"), KFMT_TRAMPOLINE.to_bytes(2, "little")),
+	]
+
+
+def patch_kernel(rom, kfmt_body):
+	patches = [(addr - 0x4000, orig, new) for addr, orig, new in KERNEL_PATCHES]
+	patches += kfmt_patches(kfmt_body)
+	for offset, orig, new in patches:
 		cur = bytes(rom[offset:offset + len(orig)])
 		if cur == new:
 			continue
 		if cur != orig:
-			sys.exit(f"kernel patch {addr:04X}h: unexpected bytes {cur.hex()}")
+			sys.exit(f"kernel patch at file offset {offset:05X}h: unexpected bytes {cur.hex()}")
 		rom[offset:offset + len(new)] = new
-	print("kernel: FAT16 boot patch applied")
+	print(f"kernel: FAT16 boot patch and _FORMAT trampoline (-> {kfmt_body:04X}h) applied")
 
 def main():
 	rom = bytearray(ROM.read_bytes())
@@ -115,7 +159,7 @@ def main():
 		offset = variant["bank"] * 0x4000 + variant["defines"]["A_REGION"] - 0x4000
 		rom[offset:offset + len(data)] = data
 		print(f"{variant['name']}: {len(data)} bytes at file offset {offset:#07x}")
-	patch_kernel(rom)
+	patch_kernel(rom, symbol(VARIANTS[0], "KFMT_BODY"))
 	ROM.write_bytes(rom)
 	print(f"wrote {ROM} (md5 {hashlib.md5(rom).hexdigest()})")
 

@@ -51,6 +51,38 @@ class DiskIf:
         self.sector = [0, 0, 0, 0]
         self.pend = None
         self.log = []
+        self.direct = False
+
+    # Pico model of the DSKFMT request (image mode only)
+    FORMATS = {
+        1: (1440, 0xF9, 2, 112, 3),
+        2: (2880, 0xF0, 1, 224, 9),
+        3: (65384, 0xF8, 16, 240, 12),
+    }
+
+    def format(self, kind, magic=b"MSXtRFMT"):
+        if self.direct or kind not in self.FORMATS:
+            self.err, self.errcode = 1, 12
+            return
+        total, media, spc, root, fatsz = self.FORMATS[kind]
+        img = bytearray(total * 512)
+        img[0:3] = b"\xEB\xFE\x90"
+        img[11:13] = (512).to_bytes(2, "little")
+        img[13] = spc
+        img[14:16] = (1).to_bytes(2, "little")
+        img[16] = 2
+        img[17:19] = root.to_bytes(2, "little")
+        img[19:21] = total.to_bytes(2, "little")
+        img[21] = media
+        img[22:24] = fatsz.to_bytes(2, "little")
+        img[510:512] = b"\x55\xAA"
+        for f in range(2):
+            o = (1 + f * fatsz) * 512
+            img[o:o + 3] = bytes([media, 0xFF, 0xFF])
+        self.img = img
+        self.changed = 1
+        self.err = 0
+        self.log.append(("FMT", kind, magic))
 
     def status(self):
         if self.busy:
@@ -68,6 +100,12 @@ class DiskIf:
         self.ptr = 0
         if not self.ready or self.drive != 0:
             self.err, self.errcode = 1, 2
+            return
+        if cmd == 2 and self.wprot:
+            self.err, self.errcode = 1, 0
+            return
+        if cmd == 2 and lba >= 0xFFFFFF00 and self.buf[:8] in (b"MSXtRFMT", b"MSXtRFM1"):
+            self.format(lba & 0xFF, bytes(self.buf[:8]))
             return
         if lba >= nsec:
             self.err, self.errcode = 1, 8
@@ -200,6 +238,8 @@ class Machine:
                 continue
             mem = m.memory
             op = mem[pc]
+            # 7F00h-7F3Fh is the DATA window: code there is fetched from the FPGA buffer
+            assert not (0x7F00 <= pc + 3 and pc <= 0x7F3F), "code fetch in DATA window at %04X" % pc
             ad = mem[pc + 1] | mem[pc + 2] << 8
             if op == 0x3A and 0x7FF2 <= ad <= 0x7FFB:
                 m.a = self.dif.read(ad)
@@ -389,5 +429,126 @@ if VAR == "dos2":
     check("Cy=0", not cy(m))
     check("log", mc.dif.log == [("RD", POFF)])
     check("MEDIA = F8h", mc.dif.media == 0xF8)
+
+    # 2GB FAT16 partition (Windows format): 64KB clusters, TOT32 = 00400000h
+    # (bytes 32 and 35 are 0).  Only the MBR and boot sector are stored.
+    POFF, TOT, SPC, FATSZ = 2048, 0x00400000, 128, 128
+    fimg = bytearray((POFF + 1) * 512)
+    fimg[pe + 4] = 0x0E
+    fimg[pe + 8:pe + 12] = POFF.to_bytes(4, "little")
+    fimg[pe + 12:pe + 16] = TOT.to_bytes(4, "little")
+    fimg[510:512] = b"\x55\xAA"
+    bs = POFF * 512
+    fimg[bs:bs + 3] = b"\xEB\x3C\x90"
+    fimg[bs + 11:bs + 13] = (512).to_bytes(2, "little")
+    fimg[bs + 13] = SPC
+    fimg[bs + 14:bs + 16] = (8).to_bytes(2, "little")
+    fimg[bs + 16] = 2
+    fimg[bs + 17:bs + 19] = (512).to_bytes(2, "little")
+    fimg[bs + 21] = 0xF8
+    fimg[bs + 22:bs + 24] = FATSZ.to_bytes(2, "little")
+    fimg[bs + 32:bs + 36] = TOT.to_bytes(4, "little")
+    fimg[bs + 54:bs + 62] = b"FAT16   "
+    fimg[bs + 510:bs + 512] = b"\x55\xAA"
+    mc = Machine(bytes(fimg))
+    m = mc.m
+    mc.call(SYM["INIENV_BODY"])
+    mc.call(SYM["DRIVES_BODY"], f=0x00)
+
+    print("FAT16 2GB (SPC=128, TOT32=00400000h): GETDPB")
+    m.set_memory_block(DPB, bytes(20))
+    mc.call(SYM["GETDPB_BODY"], a=0, bc=0xF8F8, hl=DPB)
+    check("Cy=0", not cy(m))
+    check("FAT16 flag", m.memory[WA] & 4 == 4)
+    dpb = bytes(m.memory[DPB + 1:DPB + 19])
+    print("  DPB+1:", dpb.hex(" "))
+    data_start = 8 + 2 * FATSZ + 512 // 16
+    max_cluster = (TOT - data_start) // SPC + 1
+    check("cluster mask 7Fh", dpb[5] == 0x7F)
+    check("cluster shift 8", dpb[6] == 8)
+    check("first data sector", dpb[11] | dpb[12] << 8 == data_start)
+    check("max cluster", dpb[13] | dpb[14] << 8 == max_cluster)
+
+    print("FAT16 2GB: DSKIO read C=F8h DE=0000h")
+    mc.dif.log.clear()
+    mc.call(SYM["DSKIO_BODY"], a=0, f=0, bc=0x01F8, de=0, hl=0x9000)
+    check("Cy=0", not cy(m))
+    check("log", mc.dif.log == [("RD", POFF)])
+
+def fmt_machine():
+    mc = Machine()
+    mc.call(SYM["INIENV_BODY"])
+    mc.call(SYM["DRIVES_BODY"], f=0x00)
+    mc.call(SYM["DSKCHG_BODY"], a=0, bc=0x00F9, hl=DPB)
+    mc.call(SYM["GETDPB_BODY"], a=0, bc=0xF9F9, hl=DPB)
+    return mc
+
+
+def dskfmt(mc, kind):
+    mc.dif.log.clear()
+    mc.call(SYM["A_DSKFMT"], a=kind, de=0x0000, hl=0xC000, bc=0x2000)
+    return mc.m
+
+
+print("CHOICE")
+mc = fmt_machine()
+m = mc.m
+mc.call(SYM["A_CHOICE"])
+choice = bytes(m.memory[m.hl:m.hl + 100]).split(b"\0")[0]
+print("  ", choice)
+check("choices", choice.count(b" - ") == (3 if VAR == "dos2" else 1))
+
+# kind: (media, cluster mask, cluster shift, root entries, first data, max cluster, FAT size, first root)
+FMT_DPB = {
+    1: (0xF9, 0x01, 2, 112, 14, 714, 3, 7),
+    2: (0xF0, 0x00, 1, 224, 33, 2848, 9, 19),
+    3: (0xF8, 0x0F, 5, 240, 40, 4085, 12, 25),
+}
+for kind in ((1, 2, 3) if VAR == "dos2" else (1,)):
+    print(f"DSKFMT {kind}")
+    mc = fmt_machine()
+    m = dskfmt(mc, kind)
+    check("Cy=0", not cy(m))
+    check("format request", mc.dif.log == [("FMT", kind, b"MSXtRFMT" if VAR == "dos2" else b"MSXtRFM1")])
+    check("MEDVALID cleared", m.memory[WA] & 2 == 0)
+    mc.call(SYM["DSKCHG_BODY"], a=0, bc=0x00F9, hl=DPB)
+    check("DSKCHG: changed", m.b == 0xFF and not cy(m))
+    media, cmask, cshift, rootn, data, maxc, fatsz, rootst = FMT_DPB[kind]
+    m.set_memory_block(DPB, bytes(20))
+    mc.call(SYM["GETDPB_BODY"], a=0, bc=media << 8 | media, hl=DPB)
+    check("GETDPB Cy=0", not cy(m))
+    dpb = bytes(m.memory[DPB + 1:DPB + 19])
+    print("  DPB+1:", dpb.hex(" "))
+    check("DPB", (dpb[0], dpb[5], dpb[6], dpb[10], dpb[11] | dpb[12] << 8, dpb[13] | dpb[14] << 8,
+                  dpb[15], dpb[16] | dpb[17] << 8) == FMT_DPB[kind])
+
+print("DSKFMT bad choice (0, 4" + (", 2" if VAR == "dos1" else "") + ")")
+for kind in ((0, 4) if VAR == "dos2" else (0, 4, 2)):
+    mc = fmt_machine()
+    m = dskfmt(mc, kind)
+    check(f"{kind}: A=12", cy(m) == 1 and m.a == 12 and mc.dif.log == [])
+
+print("DSKFMT write protected")
+mc = fmt_machine()
+mc.dif.wprot = 1
+m = dskfmt(mc, 1)
+check("A=0", cy(m) == 1 and m.a == 0 and mc.dif.log == [])
+
+print("DSKFMT in SD direct mode (Pico rejects)")
+mc = fmt_machine()
+mc.dif.direct = True
+m = dskfmt(mc, 1)
+check("A=12", cy(m) == 1 and m.a == 12)
+
+if VAR == "dos1":
+    print("DOS1: 2HD (FAT 9 sectors) is hidden")
+    mc = fmt_machine()
+    m = mc.m
+    mc.dif.format(2)
+    m.set_memory_block(DPB, bytes(20))
+    mc.call(SYM["GETDPB_BODY"], a=0, bc=0xF0F0, hl=DPB)
+    check("GETDPB Cy=1", cy(m) == 1)
+    mc.call(SYM["DSKIO_BODY"], a=0, f=0, bc=0x01F0, de=0, hl=0x9000)
+    check("DSKIO A=2", cy(m) == 1 and m.a == 2)
 
 print("RESULT:", "PASS" if not fails else f"FAIL ({len(fails)})")

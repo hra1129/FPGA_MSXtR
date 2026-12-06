@@ -2665,3 +2665,58 @@ disk2=yyyy2
   - cr800_inst.v の c_vdp_gap の既定を 0（間隔制限なし）にした。/WAIT を出さない V9958 を使うときは 371 にする。
   - テスト: V9968 側に test_top_SCREEN5_LMMC_WAIT を追加（TR をポーリングせずに port#3 / port#1 で R#44 を連続で書いても全バイト正しく書けること。保留を無効にするとタイムアウトすることも確認）。cr800\test_001 の tb_r800_vdp_io_gap を c_gap=215 / 0 の2通りで実行し、外部 I/O が /WAIT で延長されることを確認する tb_r800_io_wait を追加。全項目 PASS。
   - 実機確認（同日）: V9968 カートリッジと CPU 側の両方を合成して確認。漢字 BASIC が R800 モードで正しく表示され、VDP アクセスが遅くなり過ぎる問題も解消した。
+
+## 2026-12-06 CALL FORMAT（イメージモード：2DD / 2HD / HDD）
+- 方針: FPGA は変えない。ドライバーの DSKFMT は、DRIVE=0、SECTOR=FFFFFF00h+種類（1=2DD、2=2HD、3=HDD）の WRITE で、DATA 先頭 8 バイトを "MSXtRFMT" にして Pico に送る。古い Pico ファームは範囲外としてエラー 8 を返すので安全に失敗する。
+- DOS1 カーネル（純正 ROM の逆アセンブル）は、CHOICE の文字列を表示して数字を受け付け、DSKFMT を呼ぶだけ。ブートセクター・FAT・ディレクトリはドライバー側（今回は Pico）で書く必要がある。
+- ドライバー（disk_driver\driver.asm）:
+  - CHOICE: DOS2 版は "1 - 2DD (720KB) / 2 - 2HD (1.44MB) / 3 - HDD (32MB)"、DOS1 版は 2DD だけ。範囲外の選択はエラー 12。
+  - DSKFMT: READY でなければ 2、書き込み禁止なら 0。要求を送ったら最大 60 秒待つ（wait_busy から ABORT を除いた wait_poll を繰り返す）。完了後に MEDVALID を消す。
+  - is_boot のメディア ID 判定を F8h 以上から F0h 以上にした（2HD の F0h のため）。
+  - DOS1 版は FAT が 3 セクターを超えるディスクを隠す（DOS1 カーネルの FAT バッファは DEFDPB の 3 セクター分しかなく、超えるとメモリを壊すため）。
+- Pico（disk_emu.c の image_format）:
+  - イメージファイルを新しい大きさにし（f_lseek + f_truncate。データ領域は消さない）、ブートセクター（+1Eh に C9h、+20h に VOL_ID とシリアル番号、末尾 55 AAh）、FAT×2、空のルートディレクトリを書く。
+  - ERR ファイルがあれば、新しいセクター数分の 0 で作り直す。完了通知の前に 24h で CHANGED=1 を送る。
+  - 書き込み禁止（SET の protect / 読み取り専用属性）はエラー 0、SD 直接モードはエラー 12（従来どおり失敗）。
+  - HDD は 65384 セクター、16 セクター/クラスタ、4084 クラスタ（FAT12 の上限）、ルート 240、FAT 12 セクター、メディア ID F8h。
+- テスト: test_driver.py に CHOICE / DSKFMT（種類ごとの DPB、範囲外、書き込み禁止、直接モード、DOS1 で 2HD を隠す）を追加。DOS2 版・DOS1 版とも PASS。Pico のビルドも警告なし。make_rom_image.bat で msxtr.rom を再生成した。
+- disk_if readme（仕様 0.5）と Controller_002 readme に追記した。
+- 未確認: DOS2 カーネルが FORMAT 後にブートセクターを書き換えるか、2HD（F0h）を受け付けるかは実機で確認する。
+- 不具合（同日）: 更新後、ダイレクト／イメージどちらのモードでも起動時に止まった。旧ドライバに戻すと起動する。
+  - 原因: DSKFMT の追加で BLK13 が後ろに伸び、コードが 7F00h〜7F3Fh（disk_if の DATA 窓。バンク 0、1、3 では ROM の代わりに FPGA のバッファが見える）にかかっていた（DOS2 版 7F43h、DOS1 版 7F34h まで）。ビルドのサイズチェックは A_END（7FD0h）しか見ていなかった。
+  - 対策: DSKFMT の本体と文字列を、DSKFMT エントリの直前（BLK12 の末尾の空き）に移し、エントリは jp だけにした。コード末尾は DOS2 版 7E91h、DOS1 版 7EA4h。
+  - 再発防止: driver.asm の末尾に code_end ラベルを置き、build_dos_rom.py は code_end が 7F00h を超えたら失敗する。test_driver.py は 7F00h〜7F3Fh からの命令フェッチを assert で検出する（わざと重ねたビルドで両方が検出することを確認）。
+- 不具合（同日）: DOS2 で CALL FORMAT が、ドライブを聞かずにすぐ「Aborted」になった。
+  - 調査: openMSX に FS-A1GT のファームウェアの DOS ROM 部分（0x60000〜）をこの ROM に差し替えたテスト用のマシン（`Documents\openMSX\share\machines\MSXtR_fmt_test.xml`）で再現した。純正 ROM は「Drive name?」と表示される。
+  - 原因: FAT16 改造のカーネル（バンク 2。ROM 4100h〜 を RAM 0000h〜 にコピーして実行）は、_FORMAT（BDOS 67h）と DSK_CHOICE / DSK_FORMAT の場所を FAT16 用のコードで上書きし、67h のディスパッチテーブル（ROM 4470h）を 0D39h から 029Ch（.IBDOS を返すだけ）に変えていた。BASIC の CALL FORMAT は全ドライブで 67h が失敗するので Aborted になる。ドライバーの CHOICE は一度も呼ばれていなかった。
+  - 対策: build_dos_rom.py がバンク 2 にパッチを当てる。カーネルの空き RAM 0062h〜（ROM 4162h〜、もとは 0）にトランポリン（push ix / push iy / ld c,a / ld iy,(F347h) / ld ix,kfmt_body / call 001Ch（CALSLT）/ pop iy / pop ix / ret）を置き、67h のエントリを 0062h にする。どちらも元のバイトを確かめてから書く。
+  - ドライバー（DOS2 版だけ）に kfmt_body を追加した。純正の _FORMAT と同じく、LG_TO_PHYS（362Ch）でユニットを探し、選択 0 なら CALL_UNIT（34FAh）の 4（CHOICE）で文字列を返し、1〜7Fh なら FL_UD / INV_UD のあと CALL_UNIT の 5（DSKFMT）を呼んで UD_TIME を 0 にする。ブートセクターは Pico が書くので、純正にあるブートセクターの書き直しと 80h 以上の選択は省いた。コード末尾は DOS2 版 7EE4h。
+  - 確認: openMSX で、R_IFVER の読み出しをブレークポイントで 02h に見せかけてドライブを登録させた。「Drive name? (A,B)」と 3 種類の選択肢が出て、3 を選ぶと DSKFMT が A=3 で呼ばれ、ハードウェアが無いので「Not ready」になる（Aborted にならない）。test_driver.py は DOS2 版・DOS1 版とも PASS。msxtr.rom を再生成した。
+  - 未確認: 実機での 2DD / 2HD / HDD のフォーマットとその後の読み書き。DOS1 モードの CALL FORMAT（DOS1 カーネルの別経路）。
+- 実機確認（同日）: DOS2 で 2DD / 2HD / HDD をフォーマットでき、DIR の空き容量も正しかった。
+- DOS1 のディスク（MSX-DOS TOOLS の MSXDOS.SYS）から起動した場合の報告:
+  - 報告された症状 1: FORMAT で 2HD / HDD の選択肢も表示される。
+  - 報告された症状 2: フォーマット後に `copy con` すると「Disk error reading drive A」になる。
+    - 動画で確認すると、2DD の FORMAT 自体は「Format complete」で終わり（Pico ログも `[DISK] format 2DD`）、直後の dir も「File not found」（空のディスク）で正常。エラーになるのはその後のファイル書き込み（`copy con test.txt`）。
+  - 結論: 今回の実装による不具合ではない。純正の FS-A1GT でも同じになる。
+  - 起動時に「1」キーを押さない場合は、DOS1 のディスクでも DOS2 カーネルのまま MSXDOS.SYS が動く。そのため DOS2 版ドライバーの CHOICE（3 種類）が使われる。DOS2 カーネル上なので、2HD / HDD も使える。
+  - 書き込みエラーについて:
+    - エラーは .WFILE（F4h）。書き込み後の確認ルーチン（カーネル RAM 31ABh〜。ROM バンク 2 の 72ABh〜）で発生する。
+    - このルーチンは、FCB+1Ah のシリアルと、ブートセクターを読み直して得たシリアルを比べる。ブートセクターに VOL_ID がない場合のシリアルは FFFFFFFFh。
+    - DOS1 の COMMAND.COM が使う FCB では、この 2 つが一致しない。
+    - フォーマットしていない元の TOOLS ディスクでも、交換していないディスクでも起きる。
+    - openMSX の純正 Panasonic_FS-A1GT で、TOOLS ディスクから起動して `copy con` しても、同じく「Disk error reading drive A」になることを確認した。
+  - DOS1 のディスクを使うときは、起動時に「1」キーを押して DOS1 カーネルで起動する。純正機では、この起動方法で `copy con` と dir が正常に動くことを openMSX で確認した。
+  - このとき使われる DOS1 版ドライバーの FORMAT の選択肢は 2DD だけ。
+  - 実機確認（同日）: 「1」キーを押しながら起動すると、FORMAT の選択肢は 2DD だけになり、フォーマット後の書き込みも期待どおり動いた。
+- DOS1 / Z80 への自動切り替えの仕組み（純正 a1gtdos.rom バンク 0 の逆アセンブル）:
+  - 518Dh: 「1」キー（行 0 bit 1）が押されていなければ CHGCPU（82h）で R800 DRAM モード。押されていれば 51AFh へ。
+  - 6952h でブートセクター（先頭 EBh / E9h）を読み、51A9h → 5243h で +20h の「VOL_ID」を比べる。あれば DOS2 カーネル・R800 のまま C01Eh を呼ぶ。なければ 51AFh: CHGCPU（80h）で Z80 にし、DOS1 カーネル（バンク 3）に切り替えて DOS1 の手順で起動する。
+  - DOS1 のディスクでも VOL_ID があれば DOS2 カーネルのまま起動し、MSXDOS2.SYS が無いので MSXDOS.SYS が動く。
+- DOS1 カーネルでの FORMAT は MSX-DOS1 形式のブートセクターにした:
+  - DOS1 版ドライバーは識別子を "MSXtRFM1" にして送る（DOS2 版は従来どおり "MSXtRFMT"）。
+  - Pico は "MSXtRFM1" のとき、VOL_ID・シリアル・55AAh を書かず、+1Eh にブートプログラムを書く。
+  - ブートプログラムは自作（disk_driver\dos1_boot.asm、163 バイト。Microsoft のコードは使っていない）。Cy=0 なら何もしない。Cy=1 なら、ディスクエラーのベクターを自分のハンドラーにし、MSXDOS.SYS を FCB で開いて 0100h に読み込み、0100h へ飛ぶ。無ければ A=0 のとき BASIC（4022h）、そうでなければ「Boot error」を表示してキー入力後に再試行する。エラーハンドラーは標準のハンドラー（DE）を呼び、Abort のときだけ起動をあきらめる。
+  - 純正 DOS1 ROM の FORMAT 用ブートセクターの雛形は、元のドライバー領域（バンク 3 の 7E38h〜、7F2Ah〜）にあり、こちらのドライバーで上書き済みなので流用できない。
+  - 確認: openMSX の純正 FS-A1GT で、このブートセクターのディスクを「1」キーなしで起動すると、Disk BASIC 1.0（DOS1・Z80）になる。MSXDOS.SYS と COMMAND.COM を入れたディスクでは MSX-DOS version 1.8 が起動し、dir も動く。MSXDOS.SYS が無いディスクでは BASIC になる。test_driver.py は DOS2 版・DOS1 版とも PASS（DOS1 版は MSXtRFM1、DOS2 版は MSXtRFMT を送ることを確認）。Pico のビルドも警告なし。msxtr.rom を再生成した。
+  - 実機確認（同日）: 「1」キーを押して Disk BASIC 1.0 で起動し、CALL FORMAT の選択肢が 2DD だけであることを確認して 2DD でフォーマット。リセット後、「1」キーを押さなくても Disk BASIC 1.0（DOS1）で起動した。

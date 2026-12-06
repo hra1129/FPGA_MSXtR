@@ -18,7 +18,8 @@
 ;   IS_DOS1 (0 = DOS2 copy, 1 = DOS1 copy)
 ;
 ; Work area (24 bytes, inside the existing 26/31-byte allocations):
-;   +0  FLAGS: bit0 IFPRESENT, bit1 MEDVALID, bit2 FAT16, bit3 HASMBR
+;   +0  FLAGS: bit0 IFPRESENT, bit1 MEDVALID, bit3 HASMBR,
+;           bit2 FAT16 (DOS1 copy: FAT16 or FAT > 3 sectors = hidden)
 ;   +1..+4  POFF (partition start LBA, 32-bit LE; 0 = superfloppy)
 ;   +5  MEDIA (BPB +21)     +6  SPC (BPB +13)
 ;   +7..+8  RESSEC (BPB +14)        +9  NFATS (BPB +16)
@@ -46,6 +47,11 @@ CMD_WRITE  := 0x02
 CMD_CLRCHG := 0x10
 CMD_ABORT  := 0x80
 
+; DSKFMT: WRITE to SECTOR = FMT_SECTOR + choice with FMT_MAGIC at the
+; head of the buffer asks the Pico to rebuild the image file.
+FMT_SECTOR3 := 0xFF             ; SECTOR bits 8-31 = FFFFFFh
+FMT_WAIT    := 20               ; x wait_poll (3 s) = 60 s
+
 SECBUF_P  := 0xF34D             ; word: kernel sector buffer pointer
 XFER      := 0xF36E             ; kernel: LDIR with page 1 = RAM
 JIFFY     := 0xFC9E
@@ -55,10 +61,8 @@ FCC5      := 0xFCC5
         org     A_REGION
 
 ;=====================================================================
-; BLK0: CHOICE empty string (a single NUL), then pad to DEFDPB.
+; BLK0: unused, pad to DEFDPB.
 ;=====================================================================
-choice_str:
-        db      0
 
         space   (A_DEFDPB - $), 0
 
@@ -131,6 +135,7 @@ getb:
 ; command is issued.  R#15 is left at 0 (selects S#0), as the BIOS
 ; interrupt machinery requires.
 ; Out: Cy=0 done; Cy=1 timeout.  Preserves BC, DE, HL, IX.
+; wait_poll is the same wait without the ABORT (DSKFMT repeats it).
 ;
 ; The VDP port base byte lives in the BIOS ROM at 0006h and MUST
 ; be fetched through RDSLT.  A plain LD A,(0006h) is wrong in the
@@ -142,6 +147,14 @@ getb:
 ; every transfer.  (Fixed in dif2; see HANG_ANALYSIS2.md.)
 ;---------------------------------------------------------------------
 wait_busy:
+        call    wait_poll
+        ret     nc
+        ld      a, CMD_ABORT
+        ld      [R_CMD], a
+        scf
+        ret
+
+wait_poll:
         push    bc
         push    de
         push    hl
@@ -189,8 +202,6 @@ wb_nof:
         jr      nz, wb_poll
         djnz    wb_poll
 wb_to:
-        ld      a, CMD_ABORT
-        ld      [R_CMD], a
         scf
         jr      wb_ret
 wb_ok:
@@ -465,7 +476,7 @@ chg_err:
         space   (A_CHOICE - $), 0
 
 ;=====================================================================
-; CHOICE entry: no format choices (empty string).
+; CHOICE entry: format choices for DSKFMT.
 ;=====================================================================
         ld      hl, choice_str
         ret
@@ -520,7 +531,7 @@ dio_nw:
         jr      c, dio_out
 if IS_DOS1
         bit     2, [ix+0]
-        jr      nz, dio_err2            ; FAT16: hidden from DOS1
+        jr      nz, dio_err2            ; FAT16 / big FAT: hidden from DOS1
 endif
         ld      a, [R_STATUS]
         bit     4, a                    ; READY
@@ -602,7 +613,8 @@ dio_bad:
 ; used).  Fails (Cy=1) when: interface absent, drive invalid,
 ; media detection fails, requested media /= actual media,
 ; FATSZ > 255 (1-byte DPB field), clusters > 65535,
-; or (DOS1 copy) the volume is FAT16.  ROOTN > 255 (FAT16 512) is
+; or (DOS1 copy) the volume is FAT16 or its FAT does not fit the
+; kernel FAT buffer (> 3 sectors, sized from DEFDPB).  ROOTN > 255 (FAT16 512) is
 ; clamped to 255 in the 1-byte DPB field; the data start is still
 ; computed from the real ROOTN.
 ;---------------------------------------------------------------------
@@ -621,7 +633,7 @@ getdpb_body:
         jp      c, gdp_fail3
 if IS_DOS1
         bit     2, [ix+0]
-        jp      nz, gdp_fail3           ; FAT16: hidden from DOS1
+        jp      nz, gdp_fail3           ; FAT16 / big FAT: hidden from DOS1
 endif
         pop     bc                      ; B = requested media
         ld      a, b
@@ -652,7 +664,13 @@ endif
         dec     a
         ld      [de], a
         inc     de
-        ld      a, [ix+6]               ; +7 sectors per cluster
+        ld      a, [ix+6]               ; +7 cluster shift = log2(SPC) + 1
+        ld      b, 0
+gdp_shift:
+        inc     b
+        srl     a
+        jr      nz, gdp_shift
+        ld      a, b
         ld      [de], a
         inc     de
         ld      a, [ix+7]               ; +8/+9 first FAT sector
@@ -889,14 +907,111 @@ def_bpb:
         db      0xA0, 0x05              ; TOT16 = 1440
         db      0x00, 0x00, 0x00, 0x00  ; TOT32
 
+;---------------------------------------------------------------------
+; dskfmt_body: image-mode format through the Pico.
+; In: A = choice (1 = 2DD, 2 = 2HD, 3 = HDD; DOS1 copy: 1 only),
+;     D = drive, HL/BC = work area (not used).
+; Sends a WRITE to SECTOR = FFFFFF00h + choice with "MSXtRFMT" (DOS1
+; copy: "MSXtRFM1", DOS1 style boot sector without VOL_ID) at
+; the head of the buffer.  The Pico rebuilds the image file (boot
+; sector, FATs, root directory, ERR file) and raises CHANGED.
+; The Pico rejects it in SD direct mode (12); an older Pico answers
+; RNF (8) because the sector is out of range.
+; Out: Cy=0 ok; Cy=1 + A = error code (0 write protected,
+;      2 not ready, 12 bad parameter / not supported).
+;---------------------------------------------------------------------
+dskfmt_body:
+        ei
+        or      a, a
+        jr      z, fmt_bad
+if IS_DOS1
+        cp      a, 2                    ; DOS1: 2DD only
+else
+        cp      a, 4
+endif
+        jr      nc, fmt_bad
+        push    ix
+        push    af
+        call    WA_HELPER               ; IX = work area (A, BC, HL lost)
+        pop     af
+        ld      c, a                    ; C = choice
+        bit     0, [ix+0]
+        jr      z, fmt_err2             ; interface absent
+        ld      a, [R_STATUS]
+        bit     4, a                    ; READY
+        jr      z, fmt_err2
+        bit     3, a                    ; WPROT
+        jr      nz, fmt_err0
+        xor     a, a
+        ld      [R_CMD], a              ; RSTPTR
+        ld      [R_DRIVE], a
+        ld      [R_MEDIA], a
+        ld      a, c
+        ld      [R_SECTOR+0], a
+        ld      a, FMT_SECTOR3
+        ld      [R_SECTOR+1], a
+        ld      [R_SECTOR+2], a
+        ld      [R_SECTOR+3], a
+        ld      hl, fmt_magic
+        ld      b, 8
+fmt_mg:
+        ld      a, [hl]
+        ld      [R_DATA], a
+        inc     hl
+        djnz    fmt_mg
+        ld      a, CMD_WRITE
+        ld      [R_CMD], a
+        ld      b, FMT_WAIT             ; 32MB image: allow up to 60 s
+fmt_poll:
+        call    wait_poll
+        jr      nc, fmt_done
+        djnz    fmt_poll
+        ld      a, CMD_ABORT
+        ld      [R_CMD], a
+fmt_err2:
+        ld      a, 2                    ; not ready
+        jr      fmt_err
+fmt_err0:
+        xor     a, a                    ; write protected
+        jr      fmt_err
+fmt_done:
+        res     1, [ix+0]               ; MEDVALID = 0 (new geometry)
+        ld      a, [R_STATUS]
+        bit     6, a                    ; ERROR
+        jr      z, fmt_ok               ; Cy=0 (from wait_poll)
+        ld      a, [R_ERRCODE]
+fmt_err:
+        scf
+fmt_ok:
+        pop     ix
+        ret
+fmt_bad:
+        ld      a, 12                   ; bad parameter
+        scf
+        ret
+
+fmt_magic:
+if IS_DOS1
+        db      "MSXtRFM1"              ; DOS1 boot sector (no VOL_ID)
+else
+        db      "MSXtRFMT"
+endif
+
+choice_str:
+        db      0x0D, 0x0A
+        db      "1 - 2DD (720KB)", 0x0D, 0x0A
+if IS_DOS1 == 0
+        db      "2 - 2HD (1.44MB)", 0x0D, 0x0A
+        db      "3 - HDD (32MB)", 0x0D, 0x0A
+endif
+        db      0x0D, 0x0A, 0
+
         space   (A_DSKFMT - $), 0
 
 ;=====================================================================
-; DSKFMT entry: formatting is not supported.
+; DSKFMT entry (stub to the body just above).
 ;=====================================================================
-        ld      a, 12                   ; other error
-        scf
-        ret
+        jp      dskfmt_body
 
 ;=====================================================================
 ; BLK13: raw sector I/O, boot-sector validation, BPB cache,
@@ -956,7 +1071,7 @@ raw_write:
 ; the sole caller (detect) saves DE, so this is safe by design.
 ; Checks: jump (EB xx or E9), bytes/sector = 512, SPC a power
 ; of two, reserved >= 1, NFATS >= 1, root entries >= 16 and a
-; multiple of 16, total (16 or 32) /= 0, media >= F8h,
+; multiple of 16, total (16 or 32) /= 0, media >= F0h (2HD = F0h),
 ; FAT size 16 /= 0 (rejects FAT32).
 ;---------------------------------------------------------------------
 is_boot:
@@ -1018,17 +1133,19 @@ ib_2:
         ld      e, 33
         call    getb
         or      a, d
+        ld      d, a
         ld      e, 34
         call    getb
         or      a, d
+        ld      d, a
         ld      e, 35
         call    getb
         or      a, d
         jp      z, ib_ng
 ib_tot:
-        ld      e, 21                   ; media >= F8h
+        ld      e, 21                   ; media >= F0h
         call    getb
-        cp      a, 0xF8
+        cp      a, 0xF0
         jp      c, ib_ng
         ld      e, 22                   ; FAT size 16 /= 0
         call    getb
@@ -1100,8 +1217,19 @@ cache_bpb:
         ret     c                       ; invalid arithmetic
         res     2, [ix+0]
         or      a, a
-        ret     z                       ; FAT12 (Cy=0)
-        set     2, [ix+0]               ; FAT16
+        jr      nz, cb_hide             ; FAT16
+if IS_DOS1
+        ld      a, [ix+13]              ; the DOS1 kernel FAT buffer is
+        or      a, a                    ; DEFDPB FATSIZ (3) sectors
+        jr      nz, cb_hide
+        ld      a, 3
+        cp      a, [ix+12]
+        jr      c, cb_hide              ; FATSZ > 3 (2HD, HDD)
+endif
+        or      a, a                    ; Cy=0
+        ret
+cb_hide:
+        set     2, [ix+0]               ; FAT16 / hidden from DOS1
         or      a, a                    ; Cy=0
         ret
 
@@ -1251,4 +1379,97 @@ dd_md:
         pop     de
         ret
 
+if IS_DOS1 == 0
+;=====================================================================
+; kfmt_body: replacement for the kernel's BDOS _FORMAT (67h).
+; The FAT16 patch of the DOS2 kernel reused the space of _FORMAT
+; (and of DSK_CHOICE / DSK_FORMAT) and made 67h an invalid call,
+; so CALL FORMAT always said "Aborted".  build_dos_rom.py puts a
+; trampoline in the unused kernel RAM 0062h-007Fh (ROM bank 2
+; 4162h-) and points the 67h dispatch entry at it:
+;     push ix / push iy / ld c,a / ld iy,(F347h)
+;     ld ix,kfmt_body / call 001Ch / pop iy / pop ix / ret
+; So this runs with page 0 = kernel code, page 1 = this ROM (CALSLT),
+; page 2 = kernel data, and the kernel routines below can be called.
+; In:  C = choice (00h: get choice string, 01h-7Fh: format),
+;      B = drive (0 = default, 1 = A:)
+; Out: A = error code
+;      choice 00h: B = driver slot, HL = choice string (0 = none)
+; The boot sector is written by the driver (Pico) itself, so the
+; stock "rewrite boot sector" step and choices 80h-FFh are omitted.
+;=====================================================================
+K_DATA       := 0xBB80          ; kernel IY base
+K_RDSLT      := 0x000C
+K_FL_UD      := 0x2C67          ; flush buffers of the unit (HL = UD)
+K_INV_UD     := 0x2C77          ; invalidate buffers of the unit
+K_CALL_UNIT  := 0x34FA          ; A = command, HL = UD
+K_LG_TO_PHYS := 0x362C          ; A = drive -> HL = UD pointer, C = error
+K_P2SEG      := 0xF2CF          ; kernel page-2 segment
+K_CH_CMD     := 4
+K_FMT_CMD    := 5
+E_IFORM      := 0xF0
+
+kfmt_body:
+        ld      iy, K_DATA
+        ld      a, c
+        ex      af, af'                 ; A' = choice
+        ld      a, b
+        call    K_LG_TO_PHYS
+        ld      a, [hl]
+        inc     hl
+        ld      h, [hl]
+        ld      l, a                    ; HL = unit descriptor
+        or      a, h
+        ld      a, c
+        ret     z                       ; no such drive
+        ex      af, af'
+        or      a, a
+        jr      nz, kf_format
+        ld      a, K_CH_CMD
+        call    K_CALL_UNIT             ; DE = choice string
+        ret     nz
+        ld      b, [hl]                 ; B = driver slot (UD+0)
+        ex      de, hl
+        ld      a, h
+        or      a, l
+        ret     z                       ; no string: A = 0
+        push    bc
+        push    hl
+        ld      a, b
+        call    K_RDSLT
+        pop     hl
+        pop     bc
+        or      a, a
+        ld      a, E_IFORM
+        ret     z                       ; empty string: cannot format
+        xor     a, a
+        ret
+kf_format:
+        cp      a, 0x80
+        jr      nc, kf_iform
+        ex      af, af'
+        call    K_FL_UD
+        call    K_INV_UD
+        ex      af, af'
+        ld      b, a                    ; B = choice
+        ld      a, [K_P2SEG]
+        ld      c, a                    ; keep page 2 as it is
+        ld      de, 0                   ; work area: not used
+        ld      a, K_FMT_CMD
+        call    K_CALL_UNIT
+        push    af
+        ld      bc, 9                   ; UD_TIME := 0 (new UPB next time)
+        add     hl, bc
+        ld      [hl], 0
+        pop     af
+        ret
+kf_iform:
+        ld      a, E_IFORM
+        ret
+endif
+
+; 7F00h-7F3Fh is the disk_if DATA window (banks 0, 1, 3): code placed
+; there would be fetched from the FPGA buffer instead of the ROM.
+; build_dos_rom.py fails if anything (code or data) reaches it.
+code_end:
         space   (A_END - $), 0
