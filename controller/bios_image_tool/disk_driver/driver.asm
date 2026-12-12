@@ -16,10 +16,13 @@
 ;   REG_HELPER (4E09h DOS2 / 5FF6h DOS1: timer registration)
 ;   REG_ADDR (7FD4h DOS2 trampoline / 77B7h DOS1 timer entry)
 ;   IS_DOS1 (0 = DOS2 copy, 1 = DOS1 copy)
+;   DEBUG_TRACE (1 = print the ROM disk calls, build_dos_rom.py --trace)
 ;
 ; Work area (24 bytes, inside the existing 26/31-byte allocations):
 ;   +0  FLAGS: bit0 IFPRESENT, bit1 MEDVALID, bit3 HASMBR,
-;           bit2 FAT16 (DOS1 copy: FAT16 or FAT > 3 sectors = hidden)
+;           bit2 FAT16 (DOS1 copy: FAT16 or FAT > 3 sectors = hidden),
+;           bit4 ROMDISK (DOS2 copy: drive C: is the ROM disk),
+;           bit5 ROMSEEN (ROM disk DSKCHG already reported "changed")
 ;   +1..+4  POFF (partition start LBA, 32-bit LE; 0 = superfloppy)
 ;   +5  MEDIA (BPB +21)     +6  SPC (BPB +13)
 ;   +7..+8  RESSEC (BPB +14)        +9  NFATS (BPB +16)
@@ -36,10 +39,17 @@ R_DRIVE   := 0x7FF3
 R_MEDIA   := 0x7FF4
 R_SECTOR  := 0x7FF5             ; ..7FF8h, 32-bit LE
 R_DATA    := 0x7FF9
-R_WIN     := 0x7F00             ; ..7F3Fh, DATA window for LDI (IFVER 02h)
+R_WIN     := 0x7F00             ; ..7F3Fh, DATA window for LDI (IFVER 02h-)
 R_ERRCODE := 0x7FFA
 R_IFVER   := 0x7FFB
-IFVER     := 0x02
+IFVER     := 0x02               ; 02h: SD only / 03h: + ROM disk (DRIVE = 1)
+IFVER_ROM := 0x03
+
+ROM_DRIVE := 2                  ; local drive of the ROM disk (DOS2: C:)
+ROM_DRV   := 1                  ; disk_if DRIVE register value
+ROM_MEDIA := 0xF8
+S1990_ADR := 0xE4               ; S1990 register index
+S1990_DAT := 0xE5               ; S1990 register data (R#5 bit6 = SSW2)
 
 CMD_RSTPTR := 0x00
 CMD_READ   := 0x01
@@ -60,8 +70,333 @@ FCC5      := 0xFCC5
 
         org     A_REGION
 
+if IS_DOS1 == 0
 ;=====================================================================
-; BLK0: unused, pad to DEFDPB.
+; BLK0 (DOS2 copy only): ROM disk driver.
+; The ROM disk is local drive 2 (C:), served by disk_if DRIVE = 1
+; from the SLOT#3-3 ROM image (IFVER 03h: SSRAM 600000h + sector x
+; 512, 4096 sectors, read only).  It exists only when the internal
+; soft switch (S1990 R#5 bit6, set by the Pico) is ON at INIENV;
+; the decision is kept until the next reset.  The DOS1 copy does
+; not see the ROM disk.
+;=====================================================================
+
+;---------------------------------------------------------------------
+; rom_enabled: Z=0 when the interface has the ROM disk engine
+; (IFVER 03h) and the internal soft switch is ON.  Clobbers A.
+;---------------------------------------------------------------------
+rom_enabled:
+        ld      a, [R_IFVER]
+        cp      a, IFVER_ROM
+        jr      nz, re_no
+        ld      a, 5
+        out     [S1990_ADR], a
+        in      a, [S1990_DAT]          ; R#5
+        and     a, 0x40                 ; bit6: internal soft switch
+        ret
+re_no:
+        xor     a, a                    ; Z=1
+        ret
+
+;---------------------------------------------------------------------
+; rom_init: INIENV, interface present.  IX = work area.
+;---------------------------------------------------------------------
+rom_init:
+        set     0, [ix+0]               ; IFPRESENT = 1
+        call    rom_enabled
+        ret     z
+        set     4, [ix+0]               ; ROMDISK = 1
+        ret
+
+;---------------------------------------------------------------------
+; rom_check: IX = work area, Z=0 when the ROM disk exists.
+; Preserves BC, DE, HL.
+;---------------------------------------------------------------------
+rom_check:
+        push    hl
+        push    bc
+        call    WA_HELPER
+        pop     bc
+        pop     hl
+        bit     4, [ix+0]
+        ret
+
+;---------------------------------------------------------------------
+; rom_dskio: DSKIO for local drive 2.
+; In: Cy = write, B = sectors, DE = first sector, HL = transfer addr;
+;     entry AF on the stack (pushed by dskio_body).
+; Out: Cy=0 success; Cy=1 + A = error code (0 write protected,
+;      2 not ready, 8 record not found), B = unprocessed sectors.
+;---------------------------------------------------------------------
+rom_dskio:
+        ei
+        pop     af
+        push    ix
+        push    af
+if DEBUG_TRACE
+        call    trc_io_in
+endif
+        call    rom_check
+        jr      z, rd_nr
+        pop     af
+        jr      c, rd_wp                ; read only
+rd_loop:
+        ld      a, ROM_DRV
+        ld      [R_DRIVE], a
+        ld      a, ROM_MEDIA
+        ld      [R_MEDIA], a
+        ld      a, e
+        ld      [R_SECTOR+0], a
+        ld      a, d
+        ld      [R_SECTOR+1], a
+        xor     a, a
+        ld      [R_SECTOR+2], a
+        ld      [R_SECTOR+3], a
+        call    raw_read                ; HL += 512
+        jr      c, rd_out               ; A = error, B = remaining
+        inc     de
+        djnz    rd_loop
+        or      a, a                    ; Cy=0
+        jr      rd_out
+rd_nr:
+        pop     af
+        ld      a, 2                    ; not ready
+        jr      rd_err
+rd_wp:
+        xor     a, a                    ; write protected
+rd_err:
+        scf
+rd_out:
+        pop     ix
+if DEBUG_TRACE
+        jp      trc_out
+else
+        ret
+endif
+
+;---------------------------------------------------------------------
+; rom_dskchg: DSKCHG for local drive 2 (stack: ix; IX = work area).
+; The first call after INIENV reports "changed" so that the kernel
+; builds the DPB; the ROM disk never changes afterwards.
+;---------------------------------------------------------------------
+rom_dskchg:
+if DEBUG_TRACE
+        call    trc_chg_in
+endif
+        bit     4, [ix+0]
+        jr      z, rc_err
+        ld      b, 0x01
+        bit     5, [ix+0]               ; ROMSEEN
+        jr      nz, rc_ret
+        set     5, [ix+0]
+        ld      b, 0xFF
+rc_ret:
+        or      a, a                    ; Cy=0
+        jr      rc_out
+rc_err:
+        ld      a, 2
+        scf
+rc_out:
+        pop     ix
+if DEBUG_TRACE
+        jp      trc_out
+else
+        ret
+endif
+
+;---------------------------------------------------------------------
+; rom_getdpb: GETDPB for local drive 2.  HL = DPB address.
+;---------------------------------------------------------------------
+rom_getdpb:
+if DEBUG_TRACE
+        call    trc_dpb_in
+endif
+        push    ix
+        call    rom_check
+        pop     ix
+        scf
+        jr      z, rg_out
+        inc     hl
+        ex      de, hl
+        ld      hl, rom_dpb
+        ld      bc, 18
+        ldir
+        or      a, a                    ; Cy=0
+rg_out:
+if DEBUG_TRACE
+        jp      trc_out
+else
+        ret
+endif
+
+;---------------------------------------------------------------------
+; rom_dskfmt: DSKFMT for local drive 2: write protected.
+;---------------------------------------------------------------------
+rom_dskfmt:
+        xor     a, a
+        scf
+        ret
+
+; DPB +1..+18 of the ROM disk.  Must match the layout made by
+; make_rom_disk.py (F8h, 2 sectors/cluster, 1 reserved, 2 FATs of
+; 6 sectors, 112 root entries, 4096 sectors).
+rom_dpb:
+        db      ROM_MEDIA               ; media ID
+        db      0x00, 0x02              ; sector size 512
+        db      0x0F                    ; directory mask
+        db      0x04                    ; directory shift
+        db      0x01                    ; cluster mask
+        db      0x02                    ; cluster shift
+        db      0x01, 0x00              ; first FAT sector
+        db      0x02                    ; number of FATs
+        db      0x70                    ; root entries
+        db      0x14, 0x00              ; first data sector
+        db      0xF7, 0x07              ; max cluster (2038 + 1)
+        db      0x06                    ; FAT sectors
+        db      0x0D, 0x00              ; first root sector
+
+if DEBUG_TRACE
+;---------------------------------------------------------------------
+; Debug trace (DEBUG_TRACE=1 only): the ROM disk entries print their
+; arguments and results with the BIOS CHPUT through CALSLT:
+;   [R<DE>:<B>><HL>  DSKIO   (first sector : count > address)
+;   [C<B><C>         DSKCHG
+;   [G<B><C>><HL>    GETDPB
+;   =<A><Cy><B>]     result
+; All registers (incl. IX, IY and the alternate set) are preserved.
+;---------------------------------------------------------------------
+trc_io_in:
+        push    af
+        ld      a, 'R'
+        call    trc_open
+        ex      de, hl
+        call    trc_hex16
+        ex      de, hl
+        ld      a, ':'
+        call    trc_chr
+        ld      a, b
+        call    trc_hex8
+        ld      a, '>'
+        call    trc_chr
+        call    trc_hex16
+        pop     af
+        ret
+
+trc_chg_in:
+        push    af
+        ld      a, 'C'
+        call    trc_open
+        ld      a, b
+        call    trc_hex8
+        ld      a, c
+        call    trc_hex8
+        pop     af
+        ret
+
+trc_dpb_in:
+        push    af
+        ld      a, 'G'
+        call    trc_open
+        ld      a, b
+        call    trc_hex8
+        ld      a, c
+        call    trc_hex8
+        ld      a, '>'
+        call    trc_chr
+        call    trc_hex16
+        pop     af
+        ret
+
+trc_out:
+        push    af
+        ld      a, '='
+        call    trc_chr
+        pop     af
+        push    af
+        call    trc_hex8
+        ld      a, '0'
+        adc     a, 0                    ; Cy of the result (POP AF restored it)
+        call    trc_chr
+        ld      a, b
+        call    trc_hex8
+        ld      a, ']'
+        call    trc_chr
+        pop     af
+        ret
+
+trc_open:
+        push    af
+        ld      a, '['
+        call    trc_chr
+        pop     af
+        jr      trc_chr
+
+trc_hex16:
+        push    af
+        ld      a, h
+        call    trc_hex8
+        ld      a, l
+        call    trc_hex8
+        pop     af
+        ret
+
+trc_hex8:
+        push    af
+        rrca
+        rrca
+        rrca
+        rrca
+        call    trc_nib
+        pop     af
+        push    af
+        call    trc_nib
+        pop     af
+        ret
+
+trc_nib:
+        and     a, 0x0F
+        add     a, 0x90
+        daa
+        adc     a, 0x40
+        daa
+trc_chr:
+        push    af
+        push    bc
+        push    de
+        push    hl
+        push    ix
+        push    iy
+        exx
+        push    bc
+        push    de
+        push    hl
+        exx
+        ex      af, af'
+        push    af
+        ex      af, af'
+        ld      iy, [EXPTBL - 1]
+        ld      ix, 0x00A2              ; CHPUT
+        call    0x001C                  ; CALSLT
+        ex      af, af'
+        pop     af
+        ex      af, af'
+        exx
+        pop     hl
+        pop     de
+        pop     bc
+        exx
+        pop     iy
+        pop     ix
+        pop     hl
+        pop     de
+        pop     bc
+        pop     af
+        ret
+endif
+endif
+
+;=====================================================================
+; BLK0 end: pad to DEFDPB.
 ;=====================================================================
 
         space   (A_DEFDPB - $), 0
@@ -339,9 +674,10 @@ ldi64:
 ; Contract: preserves AF and BC; returns L = number of logical
 ; drives.  The entry Z flag carries the CONTROL-key state
 ; (Z = held): with one physical drive, L = 2 normally, L = 1
-; with CONTROL.
+; with CONTROL.  DOS2 copy with the ROM disk enabled: L = 3
+; (A:, B: = SD, C: = ROM disk) regardless of CONTROL.
 ;
-; Without the interface (IFVER /= 02h) DRIVES returns L = 0:
+; Without the interface (IFVER not 02h/03h) DRIVES returns L = 0:
 ; this ROM then contributes no drives at all.  (Validated in
 ; the fork openMSX splice environment on the bootable V9
 ; kernel build: the machine reaches Disk BASIC with 0 drives
@@ -355,14 +691,24 @@ drives_body:
         push    af                      ; entry AF (incl. Z)
         call    WA_HELPER               ; IX = work area
         ld      a, [R_IFVER]
-        cp      a, IFVER
-        jr      z, drv_present
+        sub     a, IFVER
+        cp      a, 2                    ; 02h or 03h
+        jr      c, drv_present
         pop     af
         ld      l, 0
         pop     bc
         ret
 drv_present:
         ld      [ix+20], 1              ; PHYDRV = 1
+if IS_DOS1 == 0
+        call    rom_enabled
+        jr      z, drv_norom
+        pop     af
+        ld      l, 3                    ; A:, B:, C: = ROM disk
+        pop     bc
+        ret
+drv_norom:
+endif
         pop     af
         ld      l, 1
         jr      z, drv_ret              ; CONTROL held -> L = 1
@@ -394,9 +740,14 @@ ie_zero:
         inc     hl
         djnz    ie_zero
         ld      a, [R_IFVER]
-        cp      a, IFVER
-        jr      nz, ie_reg
+        sub     a, IFVER
+        cp      a, 2                    ; 02h or 03h
+        jr      nc, ie_reg
+if IS_DOS1
         set     0, [ix+0]               ; IFPRESENT = 1
+else
+        call    rom_init                ; IFPRESENT (+ ROMDISK)
+endif
 ie_reg:
         ld      hl, REG_ADDR
         jp      REG_HELPER
@@ -439,6 +790,10 @@ dskchg_body:
         pop     af                      ; A = local drive
         pop     bc
         pop     hl
+if IS_DOS1 == 0
+        cp      a, ROM_DRIVE
+        jp      z, rom_dskchg
+endif
         cp      a, 2
         jr      nc, chg_same
         bit     0, [ix+0]
@@ -509,6 +864,12 @@ chg_err:
 ;      B = unprocessed sectors (including the failed one).
 ;---------------------------------------------------------------------
 dskio_body:
+if IS_DOS1 == 0
+        push    af                      ; keep Cy (write flag)
+        cp      a, ROM_DRIVE
+        jp      z, rom_dskio            ; AF on the stack
+        pop     af
+endif
         ei
         push    ix
         push    hl                      ; transfer address
@@ -619,6 +980,10 @@ dio_bad:
 ; computed from the real ROOTN.
 ;---------------------------------------------------------------------
 getdpb_body:
+if IS_DOS1 == 0
+        cp      a, ROM_DRIVE
+        jp      z, rom_getdpb
+endif
         push    ix
         push    hl                      ; DPB address
         push    bc                      ; B = requested media byte
@@ -922,6 +1287,13 @@ def_bpb:
 ;---------------------------------------------------------------------
 dskfmt_body:
         ei
+if IS_DOS1 == 0
+        ld      e, a
+        ld      a, d
+        cp      a, ROM_DRIVE
+        ld      a, e
+        jp      z, rom_dskfmt           ; ROM disk: write protected
+endif
         or      a, a
         jr      z, fmt_bad
 if IS_DOS1

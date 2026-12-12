@@ -88,17 +88,27 @@ void fpga_poke( uint16_t io_address, uint8_t data );
 uint8_t fpga_peek( uint16_t io_address );
 void flashrom_write( uint32_t address, uint8_t data );
 uint8_t flashrom_read( uint32_t address );
-#define FPGA_SERIALROM_SIZE (256u * 1024u)
+//	ConfigROM (8MB) area accessible from the Pico (absolute flash address)
+//	  3C0000h-7BFFFFh: SLOT#3-3 ROM image (4MB, copied to the Serial SRAM at boot)
+//	  7C0000h-7FFFFFh: Kanji ROM image (256KB)
+#define FPGA_SERIALROM_BASE 0x3C0000u
+#define FPGA_SERIALROM_END 0x800000u
+#define FPGA_SERIALROM_SLOT33_BASE 0x3C0000u
+#define FPGA_SERIALROM_SLOT33_SIZE (4096u * 1024u)
+#define FPGA_SERIALROM_KANJI_BASE 0x7C0000u
+#define FPGA_SERIALROM_KANJI_SIZE (256u * 1024u)
+#define FPGA_SERIALROM_BLOCK_SIZE (64u * 1024u)
 #define FPGA_SERIALROM_PAGE_SIZE 256u
 #define FPGA_SLOT1_ROM_MODE_CARTRIDGE 0x00u
 #define FPGA_SLOT1_ROM_MODE_ASCII8K 0x01u
 #define FPGA_SLOT1_ROM_MODE_ASCII16K 0x03u
 bool fpga_serialrom_read( uint32_t address, uint8_t *data, size_t length );
 bool fpga_serialrom_program_page( uint32_t address, const uint8_t *data );
-bool fpga_serialrom_erase( void );
+bool fpga_serialrom_erase( uint32_t address );
 bool fpga_serialrom_get_status( uint8_t *status );
 void fpga_serialrom_set_verified( bool verified );
 bool fpga_set_slot1_rom_mode( uint8_t mode );
+bool fpga_set_internal_soft_switch( bool on );
 void fpga_msx_reset( bool reset_on );
 void fpga_msx_pause( bool pause_on );
 void fpga_bootrom_enable( bool enable );

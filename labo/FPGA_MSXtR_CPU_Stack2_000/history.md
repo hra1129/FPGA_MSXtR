@@ -2721,3 +2721,47 @@ disk2=yyyy2
   - 確認: openMSX の純正 FS-A1GT で、このブートセクターのディスクを「1」キーなしで起動すると、Disk BASIC 1.0（DOS1・Z80）になる。MSXDOS.SYS と COMMAND.COM を入れたディスクでは MSX-DOS version 1.8 が起動し、dir も動く。MSXDOS.SYS が無いディスクでは BASIC になる。test_driver.py は DOS2 版・DOS1 版とも PASS（DOS1 版は MSXtRFM1、DOS2 版は MSXtRFMT を送ることを確認）。Pico のビルドも警告なし。msxtr.rom を再生成した。
   - 実機確認（同日）: 「1」キーを押して Disk BASIC 1.0 で起動し、CALL FORMAT の選択肢が 2DD だけであることを確認して 2DD でフォーマット。リセット後、「1」キーを押さなくても Disk BASIC 1.0（DOS1）で起動した。
   - CHOICE の表示を従来機に合わせて変更した: "1 - 2 sides,double track(720KB)" / "2 - 2 sides,high density(1.44MB)" / "3 - 32MB large disk"（DOS1 版は 1 だけ）。
+
+- Pico のディスクモード切り替えを S キーに統合した。S の一覧の先頭を `0: SD Direct Mode` にし、1 以降を SET ファイルにした（0 で SD 直接モード、SET を選ぶとイメージモード）。D キーは廃止。SD 直接モード中に S を押したときは、FatFs のキャッシュを捨てるため一覧の前に SD をマウントし直す。
+
+- SD 直接モードが READY=0 の間、Pico の通常待機ループから約1秒間隔で SD 初期化と FAT12/16 判定を再試行するようにした。有効な SD を検出すると READY=1 / CHANGED=1 を FPGA に通知する。Pico ファームウェアのビルド成功。
+
+- 実機ではカード後挿しで Disk Offline が続き、S → 0 でのみ復帰した。また抜き取り後の読み取り失敗で READY=1 が残り、再挿入しても Disk I/O Error が続いた。待機ループの再試行呼び出しを INTR ピンの状態に依存しない形に変更し、実際のディスク要求がある間だけ再初期化を待つようにした。自動再試行は S → 0 と同じ初期化処理を使用する。読み書き失敗時は READY=0 / CHANGED=1 とし、次の待機で再初期化を試す。初期化・容量・ブートセクター読出しの失敗を区別するログを追加。実コードを使った模擬テスト（後挿し、要求中の再初期化抑止、抜去・再挿入、書き込み失敗、無効なカード、通知失敗の再送、タイマー周回）と Pico ビルドを確認。
+
+- 実機で SD の後挿しに成功したが、未挿入時の再試行がキーボード転送を止めていた。自動検出では CMD0 を短いタイムアウトで 1 回だけ試し、応答なしではログを出さずに戻る。アイドル応答があれば従来の初期化を続ける。SPI 模擬テストでは、カード未挿入時の処理が約 232ms から約 3.2ms に短縮され、カード応答後の初期化も成功した。Pico のビルド成功。キー入力の改善は実機未確認。
+  - 実機確認: SD 直接モードで、動作中に SD カードを交換できることを確認した。
+
+## 2026-12-11 SLOT#3-3 Panasonic mapper ROM（SerialSRAM 後半 4MB）
+
+- SerialSRAM 8MB の後半 4MB（400000h〜7FFFFFh）を SLOT#3-3 の Panasonic mapper ROM（FS-A1GT 互換の 8KB バンク方式）にした。前半 4MB は従来どおり MapperRAM。
+  - R800 キャッシュと SSRAM のアドレスを 23bit に広げ、8MB 全体をキャッシュ対象にした。
+  - 新規 `panasonic_mapper`：6000h〜7FEFh のバンク切り替え、7FF0h〜7FF9h（バンク番号読み出し・bit8・制御レジスター）。バンク構成は 00h〜EFh が FreeJE の ROM、F0h〜FFh が FreeJE 専用ワークエリアの RAM（128KB、電源断で消える）、100h〜1FFh が ROM ディスク。F0h〜FFh 以外のバンクへの書き込みは無視する。
+  - SSRAM アドレス：SLOT#3-3 のときは {1, bank[8:0], addr[12:0]}（バンク 0〜1FFh で 4MB）、MapperRAM のときは {0, segment, addr[13:0]}。
+- ConfigROM（8MB）の配置を変えた：000000h〜3BFFFFh は FPGA コンフィグ、3C0000h〜7BFFFFh は SLOT#3-3 ROM イメージ（4MB）、7C0000h〜7FFFFFh は漢字 ROM（256KB）。
+  - 電源投入時に `ip_kanji_rom` が 3C0000h〜7BFFFFh を読み出し、新規の `ssram_copy_writer` 経由で SSRAM 400000h〜 にコピーする。コピー中は CPU をリセットのままにする（4MB で約 1〜2 秒の見込み。実測はまだ）。
+  - Pico がこの領域を書き換えたときは、次の MSX リセットで再コピーする。
+- Pico の SerialROM アクセスを絶対アドレス（3C0000h〜7FFFFFh）に変えた。SPI 17h（消去）は 3 バイトのアドレスを受け取り、その 64KB ブロック 1 つだけを消去するようにした（以前は漢字 ROM の先頭 256KB を一括消去）。FPGA と Pico は両方とも更新する必要がある。
+- Pico に 7 キー「SLOT#3-3 ROM update」を追加した：`/bios/slot33.rom`（4194304 バイト）を消去・書き込み・全域照合する。完了したら MSX をリセットする。slot33.rom の作成は次の作業。
+- address_decode のコメントを直した（SLOT#3-0 / SLOT#3-3 は 0000h〜FFFEh 全域）。memory_mapper のコメントに SRAM アドレス [22]=0 を追記した。
+- ModelSim の結果：panasonic_mapper/test_001 PASS、kanji_rom/test_002 PASS（コピー動作を含む）、cr800/test_001 全 PASS（後半 4MB のタグ判別を含む）。Pico ビルド成功。GOWIN の合成・PnR と実機確認はまだ。
+- slot33.rom の作成手順を make_rom_image.bat に追加した。bios\freeje_pna.rom（2MB、バンク 000h〜0FFh）と、新規 make_rom_disk.py が rom_disk_image から作る romdisk.rom（FAT12 2MB、バンク 100h〜1FFh）を結合する。
+  - ROM Disk: 512 バイト/セクター、4096 セクター、2 セクター/クラスター、メディア ID F8h、VOL_ID 付きブートセクター、ラベル ROMDISK、未使用領域は FFh。
+  - 別のスクリプトで FAT を読み直し、29 ファイルすべてが元ファイルと一致することを確認した。ROM Disk を読むドライバーはまだない。
+
+## 2026-12-12 ROM Disk ドライバーと内蔵ソフトスイッチ
+
+- SLOT#3-3 の ROM Disk（バンク 100h〜1FFh、2MB）を、MSX-DOS2 のドライブ C:（読み出し専用）として使えるようにした。内蔵ソフトスイッチが ON のときだけ有効。
+- FPGA：
+  - `disk_if`：IFVER を 03h にした。DRIVE=1 のとき、SD ではなく SSRAM 上の ROM Disk（セクター N = SSRAM 600000h + N x 512）から DATA バッファへ読み出す。書き込みはエラー 0（書き込み禁止）、範囲外のセクターはエラー 8。
+  - `ssram_copy_writer` に読み出し用の aux ポートを追加して、disk_if からの SSRAM 読み出しに使う。
+  - SPI コマンド 25h（内蔵ソフトスイッチの設定）を追加した。値は S1990 R#5 bit6 に出す（1 = ON、リセット時は OFF）。
+- ディスクドライバー（driver.asm）：
+  - DOS2 の INIENV で IFVER=03h と R#5 bit6 を確認し、ROM Disk の有無をワークエリアに記録する（次の MSX リセットまで固定）。有効なときは DRIVES で 3 ドライブを返す（CONTROL を押していても C: は ROM Disk）。
+  - DSKIO / DSKCHG / GETDPB / DSKFMT のフックにドライブ 2 の分岐を追加した。DPB は rom_dpb に固定で持つので、make_rom_disk.py のジオメトリーを変えるときは両方を直す。
+  - IFVER は 02h と 03h の両方を受け付ける。DSKIO フックで比較により書き込みフラグ（Cy）を壊していたので、AF を退避してから比較するように直した。
+  - MSX-DOS1 では ROM Disk は見えない（DOS1 側の BLK0 に空きがないため）。
+- Pico：
+  - 電源投入時に SD カードの `/config.ini` の `INTERNAL_SOFT=1/0` を読み、MSX のリセットを解除する前に SPI 25h で設定する。ファイルがなければ 0（OFF）。
+  - 8 キーで内蔵ソフトスイッチの ON/OFF を切り替える（config.ini には書き戻さない）。ROM Disk に反映されるのは次の MSX リセットから。
+- s2026/test_001 の R#5 読み出しタスクが 1 クロック遅れてサンプルしていたので直した。
+- 結果：disk_if/test_001 PASS 98 / FAIL 0、ssram/test_003（新規）PASS、s2026/test_001 の R#5 確認 PASS（ほかの 16 件の FAIL は以前からあるもの）、test_007・test_008 Errors 0、kanji_rom/test_002・panasonic_mapper/test_001・cr800/test_001 PASS、test_driver.py（dos2 / dos1）PASS、Pico ビルド成功。GOWIN の合成・PnR と実機確認はまだ。

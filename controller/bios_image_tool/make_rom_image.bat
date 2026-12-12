@@ -3,7 +3,7 @@ setlocal
 
 cd /d "%~dp0"
 
-del /q msx1.rom msx2p.rom msxtr.rom kanji.rom 2>nul
+del /q msx1.rom msx2p.rom msxtr.rom kanji.rom romdisk.rom slot33.rom 2>nul
 
 copy /b ^
     bios\msx1bios.rom + ^
@@ -57,4 +57,25 @@ copy /b ^
     bios\a1stkfn.rom ^
     kanji.rom
 
+rem SLOT#3-3 panasonic mapper ROM (4MB)
+rem   bank 000h-0FFh : FreeJE (2MB, bank 0F0h-0FFh is RAM)
+rem   bank 100h-1FFh : ROM Disk (2MB, made from rom_disk_image)
+python make_rom_disk.py rom_disk_image romdisk.rom
+if errorlevel 1 goto error
+
+copy /b ^
+    bios\freeje_pna.rom + ^
+    romdisk.rom ^
+    slot33.rom
+
+for %%F in (slot33.rom) do if not "%%~zF"=="4194304" (
+    echo slot33.rom size is not 4194304 bytes.
+    goto error
+)
+
 endlocal
+exit /b 0
+
+:error
+endlocal
+exit /b 1

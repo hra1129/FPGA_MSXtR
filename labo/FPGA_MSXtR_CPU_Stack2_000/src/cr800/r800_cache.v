@@ -38,7 +38,7 @@ module r800_cache #(
 	input			clk,
 	input			r800_active,
 	input			bus_cs,
-	input	[21:0]	bus_address,
+	input	[22:0]	bus_address,
 	input			bus_write,
 	input			bus_valid,
 	input	[ 7:0]	bus_wdata,
@@ -46,7 +46,7 @@ module r800_cache #(
 	output	[ 7:0]	bus_rdata,
 	output			bus_rdata_en,
 	output			sram_cs,
-	output	[21:0]	sram_address,
+	output	[22:0]	sram_address,
 	output			sram_write,
 	output			sram_valid,
 	output	[ 7:0]	sram_wdata,
@@ -65,7 +65,7 @@ module r800_cache #(
 	localparam			c_valid_bank_bits	= 2;
 	localparam			c_valid_row_bits	= c_set_bits - c_valid_bank_bits;
 	localparam			c_valid_rows		= 1 << c_valid_row_bits;
-	localparam			c_tag_bits		= 19 - c_set_bits;
+	localparam			c_tag_bits		= 20 - c_set_bits;
 	localparam			c_idle			= 3'd0;
 	localparam			c_check			= 3'd1;
 	localparam			c_fill_issue	= 3'd2;
@@ -77,7 +77,7 @@ module r800_cache #(
 	localparam			c_wq_wait		= 2'd2;
 
 	reg		[ 2:0]					ff_state;
-	reg		[21:0]					ff_address;
+	reg		[22:0]					ff_address;
 	reg		[ 7:0]					ff_wdata;
 	reg								ff_write;
 	reg		[ 1:0]					ff_victim;
@@ -86,7 +86,7 @@ module r800_cache #(
 	//	ライトキュー (2段): SSRAM への書き込みを読み出しヒットと並行して行う
 	reg		[ 1:0]					ff_wq_state;
 	reg		[ 1:0]					ff_wq_count;
-	reg		[21:0]					ff_wq_address [0:1];
+	reg		[22:0]					ff_wq_address [0:1];
 	reg		[ 7:0]					ff_wq_data [0:1];
 	wire							w_wq_push;
 	wire							w_wq_pop;
@@ -178,7 +178,7 @@ module r800_cache #(
 	assign w_bus_valid_row			= w_bus_set[c_valid_row_bits-1:0];
 	assign w_valid_fill_data		= ff_lookup_valid_row | (16'h0001 << {w_valid_bank, ff_victim});
 	assign cache_ready				= !ff_valid_clear_active;
-	assign w_tag					= ff_address[21:c_set_bits+3];
+	assign w_tag					= ff_address[22:c_set_bits+3];
 	assign w_hit[0]					= ff_lookup_valid[0] && w_lookup_line[0][63+c_tag_bits:64] == w_tag;
 	assign w_hit[1]					= ff_lookup_valid[1] && w_lookup_line[1][63+c_tag_bits:64] == w_tag;
 	assign w_hit[2]					= ff_lookup_valid[2] && w_lookup_line[2][63+c_tag_bits:64] == w_tag;
@@ -248,7 +248,7 @@ module r800_cache #(
 	assign sram_cs			= !w_active ? bus_cs :
 								(!ff_valid_clear_active && (ff_wq_state == c_wq_issue || w_fill_go));
 	assign sram_address		= !w_active ? bus_address :
-							  (ff_wq_state != c_wq_idle) ? ff_wq_address[0] : { ff_address[21:3], 3'd0 };
+							  (ff_wq_state != c_wq_idle) ? ff_wq_address[0] : { ff_address[22:3], 3'd0 };
 	assign sram_write		= !w_active ? bus_write : (ff_wq_state != c_wq_idle);
 	assign sram_burst		= w_active && !ff_valid_clear_active && w_fill_go;
 	assign sram_valid		= !w_active ? bus_valid :
@@ -260,8 +260,8 @@ module r800_cache #(
 		if( !reset_n ) begin
 			ff_wq_state			<= c_wq_idle;
 			ff_wq_count			<= 2'd0;
-			ff_wq_address[0]	<= 22'd0;
-			ff_wq_address[1]	<= 22'd0;
+			ff_wq_address[0]	<= 23'd0;
+			ff_wq_address[1]	<= 23'd0;
 			ff_wq_data[0]		<= 8'd0;
 			ff_wq_data[1]		<= 8'd0;
 		end
@@ -317,7 +317,7 @@ module r800_cache #(
 		if( !reset_n ) begin
 			ff_state			<= c_idle;
 			ff_active_d			<= 1'b0;
-			ff_address			<= 22'd0;
+			ff_address			<= 23'd0;
 			ff_wdata			<= 8'd0;
 			ff_write			<= 1'b0;
 			ff_victim			<= 2'd0;

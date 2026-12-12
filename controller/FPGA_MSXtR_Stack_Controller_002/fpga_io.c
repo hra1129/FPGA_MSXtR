@@ -363,7 +363,7 @@ bool fpga_serialrom_read( uint32_t address, uint8_t *data, size_t length ) {
 	uint8_t status;
 	bool result;
 	if( s_bus_owner != BUS_OWNER_PICO || data == NULL || length == 0 || length > FPGA_SERIALROM_PAGE_SIZE ||
-		address >= FPGA_SERIALROM_SIZE || length > FPGA_SERIALROM_SIZE - address ) {
+		address < FPGA_SERIALROM_BASE || address >= FPGA_SERIALROM_END || length > FPGA_SERIALROM_END - address ) {
 		return false;
 	}
 	serialrom_header( 0x15, address );
@@ -387,7 +387,8 @@ bool fpga_serialrom_read( uint32_t address, uint8_t *data, size_t length ) {
 bool fpga_serialrom_program_page( uint32_t address, const uint8_t *data ) {
 	uint8_t status;
 	bool result;
-	if( s_bus_owner != BUS_OWNER_PICO || data == NULL || address >= FPGA_SERIALROM_SIZE || (address & 255u) != 0 ) {
+	if( s_bus_owner != BUS_OWNER_PICO || data == NULL || address < FPGA_SERIALROM_BASE || address >= FPGA_SERIALROM_END ||
+		(address & (FPGA_SERIALROM_PAGE_SIZE - 1u)) != 0 ) {
 		return false;
 	}
 	if( !fpga_serialrom_get_status( &status ) || (status & 1) != 0 ) {
@@ -403,16 +404,19 @@ bool fpga_serialrom_program_page( uint32_t address, const uint8_t *data ) {
 	return result && (status & 0xFE) == 0 && serialrom_wait_done( 100 );
 }
 
-bool fpga_serialrom_erase( void ) {
+//	Erase one 64KB block (address = absolute flash address, 64KB aligned)
+bool fpga_serialrom_erase( uint32_t address ) {
 	uint8_t status;
 	bool result;
-	if( s_bus_owner != BUS_OWNER_PICO || !fpga_serialrom_get_status( &status ) || (status & 1) != 0 ) {
+	if( s_bus_owner != BUS_OWNER_PICO || address < FPGA_SERIALROM_BASE || address >= FPGA_SERIALROM_END ||
+		(address & (FPGA_SERIALROM_BLOCK_SIZE - 1u)) != 0 ) {
+		return false;
+	}
+	if( !fpga_serialrom_get_status( &status ) || (status & 1) != 0 ) {
 		return false;
 	}
 	s_serialrom_verified = false;
-	gpio_put( SPI0_CSN_PIN, 0 );
-	sleep_us( 1 );
-	serialrom_send_byte( 0x17 );
+	serialrom_header( 0x17, address );
 	result = serialrom_receive_byte( &status );
 	serialrom_end();
 	return result && (status & 0xFE) == 0 && serialrom_wait_done( 45000 );
@@ -613,6 +617,28 @@ bool fpga_set_slot1_rom_mode( uint8_t mode ) {
 	gpio_put( SPI0_CSN_PIN, 0 );
 	spi_write_blocking( SPI0_PORT, &command, 1 );
 	spi_write_blocking( SPI0_PORT, &mode, 1 );
+	if( !fpga_wait_intr( 50 ) ) {
+		gpio_put( SPI0_CSN_PIN, 1 );
+		return false;
+	}
+	gpio_put( SPI0_CSN_PIN, 1 );
+	sleep_us( 10 );
+	return true;
+}
+
+// ---------------------------------------------------------
+//	内蔵ソフトスイッチ (S1990 R#5 bit6) を設定する (25h)。MSX リセットでは変化しない
+bool fpga_set_internal_soft_switch( bool on ) {
+	uint8_t command;
+	uint8_t value;
+	if( !fpga_wait_ready() ) {
+		return false;
+	}
+	command = 0x25;
+	value = on ? 0x01 : 0x00;
+	gpio_put( SPI0_CSN_PIN, 0 );
+	spi_write_blocking( SPI0_PORT, &command, 1 );
+	spi_write_blocking( SPI0_PORT, &value, 1 );
 	if( !fpga_wait_intr( 50 ) ) {
 		gpio_put( SPI0_CSN_PIN, 1 );
 		return false;

@@ -30,6 +30,7 @@ Analyzing Verilog file 'C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\lab
 Analyzing Verilog file 'C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\gowin_pll\gowin_pll_mod.v'
 Analyzing Verilog file 'C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\kanji_rom\ip_kanji_rom.v'
 Analyzing Verilog file 'C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\memory_mapper\memory_mapper.v'
+Analyzing Verilog file 'C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\panasonic_mapper\panasonic_mapper.v'
 Analyzing Verilog file 'C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\msx_bus_mux\msx_bus_mux.v'
 Analyzing Verilog file 'C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\msx_slot\msx_slot.v'
 Analyzing Verilog file 'C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\pause_led\pause_led.v'
@@ -44,11 +45,12 @@ Analyzing Verilog file 'C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\lab
 Analyzing Verilog file 'C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\spi\spi.v'
 Analyzing Verilog file 'C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\spi_rom\ip_spi_rom.v'
 Analyzing Verilog file 'C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\ssram\ssram.v'
+Analyzing Verilog file 'C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\ssram\ssram_copy_writer.v'
 Analyzing Verilog file 'C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\system_flag\system_flag.v'
 Analyzing Verilog file 'C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\slot_trace\slot_trace.v'
 Analyzing Verilog file 'C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\vdp_logger\vdp_logger.v'
-WARN  (EX3073) : Port 'vdp_log_read_a' remains unconnected for this instance("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":724)
-WARN  (EX3073) : Port 'debug_sp' remains unconnected for this instance("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":794)
+WARN  (EX3073) : Port 'vdp_log_read_a' remains unconnected for this instance("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":764)
+WARN  (EX3073) : Port 'debug_sp' remains unconnected for this instance("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":834)
 Compiling module 'fpga_msxtr_cpu_stack2'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":24)
 Compiling module 'Gowin_PLL'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\gowin_pll\gowin_pll.v":1)
 Compiling module 'Gowin_PLL_MOD'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\gowin_pll\gowin_pll_mod.v":11)
@@ -94,40 +96,42 @@ WARN  (EX3791) : Expression size 4 truncated to fit in target size 3("C:\Users\h
 Compiling module 's2026'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\s2026\s2026.v":34)
 Compiling module 's2026_cpu_select'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\s2026\s2026_cpu_select.v":34)
 Compiling module 's2026_register'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\s2026\s2026_register.v":34)
-WARN  (EX1998) : Net 'ff_switch' does not have a driver("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\s2026\s2026_register.v":51)
 Compiling module 'msx_bus_mux'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\msx_bus_mux\msx_bus_mux.v":33)
 Compiling module 'msx_slot'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\msx_slot\msx_slot.v":34)
 Compiling module 'address_decode'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\address_decode\address_decode.v":34)
 Compiling module 'dos_mapper'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\dos_mapper\dos_mapper.v":35)
-Compiling module 'disk_if'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\disk_if\disk_if.v":48)
-Extracting RAM for identifier 'ff_buf'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\disk_if\disk_if.v":104)
+Compiling module 'disk_if'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\disk_if\disk_if.v":49)
+Extracting RAM for identifier 'ff_buf'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\disk_if\disk_if.v":119)
 Compiling module 'secondary_slot'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\secondary_slot\secondary_slot.v":34)
 Compiling module 'ip_spi_rom'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\spi_rom\ip_spi_rom.v":27)
 WARN  (EX3791) : Expression size 32 truncated to fit in target size 3("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\spi_rom\ip_spi_rom.v":436)
-Compiling module 'ip_kanji_rom(KANJI_BASE=24'b011111000000000000000000)'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\kanji_rom\ip_kanji_rom.v":16)
-Extracting RAM for identifier 'ff_buffer'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\kanji_rom\ip_kanji_rom.v":129)
+Compiling module 'ip_kanji_rom(KANJI_BASE=24'b011111000000000000000000,PICO_BASE=24'b001111000000000000000000,COPY_BASE=24'b001111000000000000000000,COPY_SIZE=24'b010000000000000000000000)'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\kanji_rom\ip_kanji_rom.v":26)
+Extracting RAM for identifier 'ff_buffer'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\kanji_rom\ip_kanji_rom.v":159)
 Compiling module 'ppi'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\ppi\ppi.v":34)
-Compiling module 'memory_mapper'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\memory_mapper\memory_mapper.v":50)
+Compiling module 'memory_mapper'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\memory_mapper\memory_mapper.v":52)
+Compiling module 'panasonic_mapper'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\panasonic_mapper\panasonic_mapper.v":62)
+Extracting RAM for identifier 'ff_bank'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\panasonic_mapper\panasonic_mapper.v":81)
 Compiling module 'r800_cache'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\cr800\r800_cache.v":34)
 Extracting RAM for identifier 'ff_valid'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\cr800\r800_cache.v":100)
 Extracting RAM for identifier 'ff_plru'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\cr800\r800_cache.v":101)
-Compiling module 'r800_cache_ram(c_data_bits=75)'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\cr800\r800_cache_ram.v":1)
+Compiling module 'r800_cache_ram(c_data_bits=76)'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\cr800\r800_cache_ram.v":1)
 Extracting RAM for identifier 'memory'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\cr800\r800_cache_ram.v":12)
 WARN  (EX3791) : Expression size 16 truncated to fit in target size 4("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\cr800\r800_cache.v":215)
+Compiling module 'ssram_copy_writer'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\ssram\ssram_copy_writer.v":34)
 Compiling module 'ssram'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\ssram\ssram.v":34)
 Compiling module 'rtc'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\rtc\rtc.v":59)
 Extracting RAM for identifier 'ff_memory'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\rtc\rtc.v":101)
 Compiling module 'pause_led'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\pause_led\pause_led.v":38)
 Compiling module 'system_flag'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\system_flag\system_flag.v":44)
 Compiling module 'dummy_ssg'("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\dummy_ssg\dummy_ssg.v":34)
-WARN  (EX2565) : Input 'vdp_log_read_a[7]' on this instance is undriven. Assigning to 0, simulation mismatch possible. Please assign the input or remove the declaration("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":724)
-WARN  (EX2565) : Input 'vdp_log_read_a[6]' on this instance is undriven. Assigning to 0, simulation mismatch possible. Please assign the input or remove the declaration("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":724)
-WARN  (EX2565) : Input 'vdp_log_read_a[5]' on this instance is undriven. Assigning to 0, simulation mismatch possible. Please assign the input or remove the declaration("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":724)
-WARN  (EX2565) : Input 'vdp_log_read_a[4]' on this instance is undriven. Assigning to 0, simulation mismatch possible. Please assign the input or remove the declaration("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":724)
-WARN  (EX2565) : Input 'vdp_log_read_a[3]' on this instance is undriven. Assigning to 0, simulation mismatch possible. Please assign the input or remove the declaration("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":724)
-WARN  (EX2565) : Input 'vdp_log_read_a[2]' on this instance is undriven. Assigning to 0, simulation mismatch possible. Please assign the input or remove the declaration("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":724)
-WARN  (EX2565) : Input 'vdp_log_read_a[1]' on this instance is undriven. Assigning to 0, simulation mismatch possible. Please assign the input or remove the declaration("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":724)
-WARN  (EX2565) : Input 'vdp_log_read_a[0]' on this instance is undriven. Assigning to 0, simulation mismatch possible. Please assign the input or remove the declaration("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":724)
+WARN  (EX2565) : Input 'vdp_log_read_a[7]' on this instance is undriven. Assigning to 0, simulation mismatch possible. Please assign the input or remove the declaration("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":764)
+WARN  (EX2565) : Input 'vdp_log_read_a[6]' on this instance is undriven. Assigning to 0, simulation mismatch possible. Please assign the input or remove the declaration("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":764)
+WARN  (EX2565) : Input 'vdp_log_read_a[5]' on this instance is undriven. Assigning to 0, simulation mismatch possible. Please assign the input or remove the declaration("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":764)
+WARN  (EX2565) : Input 'vdp_log_read_a[4]' on this instance is undriven. Assigning to 0, simulation mismatch possible. Please assign the input or remove the declaration("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":764)
+WARN  (EX2565) : Input 'vdp_log_read_a[3]' on this instance is undriven. Assigning to 0, simulation mismatch possible. Please assign the input or remove the declaration("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":764)
+WARN  (EX2565) : Input 'vdp_log_read_a[2]' on this instance is undriven. Assigning to 0, simulation mismatch possible. Please assign the input or remove the declaration("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":764)
+WARN  (EX2565) : Input 'vdp_log_read_a[1]' on this instance is undriven. Assigning to 0, simulation mismatch possible. Please assign the input or remove the declaration("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":764)
+WARN  (EX2565) : Input 'vdp_log_read_a[0]' on this instance is undriven. Assigning to 0, simulation mismatch possible. Please assign the input or remove the declaration("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":764)
 NOTE  (EX0101) : Current top module is "fpga_msxtr_cpu_stack2"
 WARN  (EX0211) : The output port "uart_tx" of module "fpga_msxtr_cpu_stack2" has no driver, assigning undriven bits to Z, simulation mismatch possible("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":73)
 [5%] Running netlist conversion ...
@@ -148,8 +152,7 @@ Running technical mapping ...
 [75%] Tech-Mapping Phase 2 completed
 [80%] Tech-Mapping Phase 3 completed
 [90%] Tech-Mapping Phase 4 completed
-WARN  (NL0002) : The module "address_decode" instantiated to "u_address_decode" is swept in optimizing("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":1079)
-WARN  (NL0002) : The module "msx_bus_mux" instantiated to "u_msx_bus_mux" is swept in optimizing("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":908)
+WARN  (NL0002) : The module "msx_bus_mux" instantiated to "u_msx_bus_mux" is swept in optimizing("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\FPGA_MSXtR_CPU_Stack2.v":949)
 WARN  (NL0002) : The module "vdp_logger_sram" instantiated to "SRAM_A" is swept in optimizing("C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\src\vdp_logger\vdp_logger.v":95)
 [95%] Generate netlist file "C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\impl\gwsynthesis\FPGA_MSXtR_CPU_Stack2.vg" completed
 [100%] Generate report file "C:\Users\hra\Documents\github\HRA_product\FPGA_MSXtR\labo\FPGA_MSXtR_CPU_Stack2_000\impl\gwsynthesis\FPGA_MSXtR_CPU_Stack2_syn.rpt.html" completed

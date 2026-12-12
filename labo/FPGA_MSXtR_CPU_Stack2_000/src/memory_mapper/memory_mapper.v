@@ -42,9 +42,11 @@
 //	The page input (CPU address [15:14]) selects the corresponding segment
 //	register, and its value is output to mapper_segment.
 //	The SerialSRAM address is composed as follows:
+//	  SRAM address [22]    = 0 (lower 4MB of the 8MB SerialSRAM)
 //	  SRAM address [21:14] = mapper_segment (segment number: 0-255)
 //	  SRAM address [13: 0] = CPU address [13:0]
 //	This allows each 16KB page to be mapped to any of 256 segments (4MB).
+//	The upper 4MB (SRAM address [22] = 1) is used by the SLOT#3-3 panasonic mapper ROM.
 // ----------------------------------------------------------------------------
 
 module memory_mapper (

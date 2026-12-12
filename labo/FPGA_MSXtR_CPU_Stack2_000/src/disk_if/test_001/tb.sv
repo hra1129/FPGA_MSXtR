@@ -54,11 +54,61 @@ module tb ();
 	wire	[7:0]	disk_done_result;
 	wire			disk_media_set;
 	wire	[7:0]	disk_media_value;
+	wire			internal_soft_switch;
+
+	//	ROM disk (Serial SRAM model)
+	wire			rom_req;
+	wire	[22:0]	rom_address;
+	reg		[63:0]	rom_rdata;
+	reg				rom_done;
+	reg		[3:0]	rom_wait;
+	int				rom_burst_count;
+	int				disk_req_count;
+	reg				disk_req_d;
 
 	reg		[7:0]	pattern [0:511];
 
 	always #( CLK_PERIOD / 2.0 ) clk <= ~clk;
 	always #( CLK_SERIAL_PERIOD / 2.0 ) clk_serial <= ~clk_serial;
+
+	function automatic [7:0] rom_byte( input [22:0] address );
+		rom_byte = address[7:0] ^ address[15:8] ^ { 1'b0, address[22:16] } ^ 8'hA5;
+	endfunction
+
+	always @( posedge clk ) begin
+		int k;
+		if( !sys_reset_n ) begin
+			rom_done		<= 1'b0;
+			rom_wait		<= 4'd0;
+			rom_rdata		<= 64'd0;
+		end
+		else if( rom_done ) begin
+			rom_done		<= 1'b0;
+		end
+		else if( rom_req ) begin
+			if( rom_wait == 4'd7 ) begin
+				rom_wait	<= 4'd0;
+				rom_done	<= 1'b1;
+				rom_burst_count <= rom_burst_count + 1;
+				if( rom_address[2:0] != 3'd0 ) begin
+					$display( "[NG] rom_address not aligned: %06h", rom_address );
+				end
+				for( k = 0; k < 8; k++ ) begin
+					rom_rdata[k * 8 +: 8] <= rom_byte( rom_address + k );
+				end
+			end
+			else begin
+				rom_wait	<= rom_wait + 4'd1;
+			end
+		end
+	end
+
+	always @( posedge clk ) begin
+		disk_req_d <= disk_req;
+		if( disk_req && !disk_req_d ) begin
+			disk_req_count <= disk_req_count + 1;
+		end
+	end
 
 	dos_mapper u_dos_mapper (
 		.reset_n			( msx_reset_n		),
@@ -89,7 +139,11 @@ module tb ();
 		.disk_done_seq		( disk_done_seq		),
 		.disk_done_result	( disk_done_result	),
 		.disk_media_set		( disk_media_set	),
-		.disk_media_value	( disk_media_value	)
+		.disk_media_value	( disk_media_value	),
+		.rom_req			( rom_req			),
+		.rom_address		( rom_address		),
+		.rom_rdata			( rom_rdata			),
+		.rom_done			( rom_done			)
 	);
 
 	ip_spi u_ip_spi (
@@ -167,7 +221,8 @@ module tb ();
 		.disk_done_seq				( disk_done_seq		),
 		.disk_done_result			( disk_done_result	),
 		.disk_media_set				( disk_media_set	),
-		.disk_media_value			( disk_media_value	)
+		.disk_media_value			( disk_media_value	),
+		.internal_soft_switch		( internal_soft_switch	)
 	);
 
 	// --------------------------------------------------------------------
@@ -321,6 +376,55 @@ module tb ();
 		spi_end();
 	endtask
 
+	task automatic pico_internal_soft( input [7:0] value );
+		bit ok;
+		spi_begin();
+		spi_send( 8'h25 );
+		spi_send( value );
+		spi_wait_intr( ok );
+		check( "25h intr", ok, 1 );
+		spi_end();
+	endtask
+
+	task automatic msx_wait_not_busy( output [7:0] status );
+		int timeout;
+		timeout = 0;
+		msx_read( 16'h7FF2, status );
+		while( status[7] && timeout < 2000 ) begin
+			msx_read( 16'h7FF2, status );
+			timeout++;
+		end
+		check( "BUSY timeout", status[7], 0 );
+	endtask
+
+	task automatic msx_rom_read( input [11:0] sector );
+		reg [7:0] d;
+		reg [22:0] address;
+		int i;
+		int errors;
+		msx_write( 16'h7FF3, 8'h01 );
+		msx_write( 16'h7FF4, 8'hF8 );
+		msx_write( 16'h7FF5, sector[7:0] );
+		msx_write( 16'h7FF6, { 4'd0, sector[11:8] } );
+		msx_write( 16'h7FF7, 8'h00 );
+		msx_write( 16'h7FF8, 8'h00 );
+		msx_write( 16'h7FF2, 8'h01 );
+		msx_wait_not_busy( d );
+		check( "ROM read ERROR", d[6], 0 );
+		errors = 0;
+		for( i = 0; i < 512; i++ ) begin
+			msx_read( 16'h7FF9, d );
+			address = 23'h600000 + { sector, 9'd0 } + i;
+			if( d !== rom_byte( address ) ) begin
+				if( errors < 4 ) begin
+					$display( "[NG] ROM[%03h][%0d]=%02h expected %02h", sector, i, d, rom_byte( address ) );
+				end
+				errors++;
+			end
+		end
+		check( "ROM read errors", errors, 0 );
+	endtask
+
 	task automatic pico_info( output [71:0] info );
 		reg [7:0] rx;
 		int i;
@@ -400,6 +504,8 @@ module tb ();
 
 		pass_count	= 0;
 		fail_count	= 0;
+		rom_burst_count	= 0;
+		disk_req_count	= 0;
 		clk			= 1'b0;
 		clk_serial	= 1'b0;
 		sys_reset_n	= 1'b0;
@@ -418,7 +524,7 @@ module tb ();
 		repeat( 10 ) @( posedge clk );
 
 		$display( "[TEST 1] reset state / IFVER / bank register" );
-		msx_check( "IFVER", 16'h7FFB, 8'h02 );
+		msx_check( "IFVER", 16'h7FFB, 8'h03 );
 		msx_check( "7FF1h", 16'h7FF1, 8'hFF );
 		msx_check( "STATUS after reset", 16'h7FF2, 8'h20 );
 		msx_check( "ERRCODE after reset", 16'h7FFA, 8'h00 );
@@ -584,6 +690,72 @@ module tb ();
 		msx_check_no_response( "7F40h is not window", 16'h7F40 );
 		msx_check( "7F40h keeps pointer", 16'h7FF9, pattern[1] );
 
+		$display( "[TEST 9] ROM disk (DRIVE=1) is served without Pico" );
+		begin
+			int req_before;
+			int burst_before;
+			reg [7:0] seq_before;
+			req_before		= disk_req_count;
+			burst_before	= rom_burst_count;
+			seq_before		= disk_seq;
+			msx_write( 16'h7FF3, 8'h01 );
+			msx_write( 16'h7FF5, 8'h00 );
+			msx_write( 16'h7FF6, 8'h00 );
+			msx_write( 16'h7FF2, 8'h01 );
+			msx_check( "ROM read BUSY", 16'h7FF2, 8'h80 | 8'h30 );
+			msx_check( "DATA while ROM busy", 16'h7FF9, 8'hFF );
+			msx_write( 16'h7FF2, 8'h80 );
+			msx_check( "ABORT ignored while ROM busy", 16'h7FF2, 8'h80 | 8'h30 );
+			msx_wait_not_busy( d );
+			check( "ROM first read STATUS", d, 8'h30 );
+			msx_rom_read( 12'h000 );
+			msx_rom_read( 12'h123 );
+			msx_rom_read( 12'hFFF );
+			check( "ROM bursts", rom_burst_count - burst_before, 64 * 4 );
+			check( "ROM no disk_req", disk_req_count, req_before );
+			check( "ROM keeps seq", disk_seq, seq_before );
+			//	WRITE is write protected
+			msx_write( 16'h7FF3, 8'h01 );
+			msx_write( 16'h7FF2, 8'h02 );
+			msx_check( "ROM write STATUS", 16'h7FF2, 8'h70 );
+			msx_check( "ROM write ERRCODE", 16'h7FFA, 8'h00 );
+			//	sector >= 4096 is Record not found
+			msx_write( 16'h7FF5, 8'h00 );
+			msx_write( 16'h7FF6, 8'h10 );
+			msx_write( 16'h7FF2, 8'h01 );
+			msx_check( "ROM RNF STATUS", 16'h7FF2, 8'h70 );
+			msx_check( "ROM RNF ERRCODE", 16'h7FFA, 8'h08 );
+			msx_write( 16'h7FF6, 8'h00 );
+			msx_write( 16'h7FF8, 8'h01 );
+			msx_write( 16'h7FF2, 8'h01 );
+			msx_check( "ROM RNF high ERRCODE", 16'h7FFA, 8'h08 );
+			check( "ROM error no burst", rom_burst_count - burst_before, 64 * 4 );
+			//	DRIVE=0 still goes to Pico
+			msx_write( 16'h7FF8, 8'h00 );
+			msx_write( 16'h7FF3, 8'h00 );
+			msx_write( 16'h7FF2, 8'h01 );
+			pico_info( info );
+			seq = info[15:8];
+			check( "drive0 after ROM seq", seq, seq_before + 8'd1 );
+			check( "drive0 after ROM drive", info[31:24], 8'h00 );
+			pico_done( seq, 8'h00, ack );
+			check( "drive0 after ROM 23h", ack, 8'h00 );
+			msx_check( "drive0 after ROM STATUS", 16'h7FF2, 8'h30 );
+		end
+
+		$display( "[TEST 10] internal soft switch (25h)" );
+		check( "SSW2 default", internal_soft_switch, 0 );
+		pico_internal_soft( 8'h01 );
+		check( "SSW2 on", internal_soft_switch, 1 );
+		msx_reset_n = 1'b0;
+		repeat( 4 ) @( posedge clk );
+		msx_reset_n = 1'b1;
+		repeat( 4 ) @( posedge clk );
+		check( "SSW2 kept by MSX reset", internal_soft_switch, 1 );
+		pico_internal_soft( 8'hFE );
+		check( "SSW2 off (bit0)", internal_soft_switch, 0 );
+		pico_internal_soft( 8'h01 );
+
 		$display( "[TEST 7] power on reset clears READY" );
 		sys_reset_n = 1'b0;
 		msx_reset_n = 1'b0;
@@ -592,6 +764,7 @@ module tb ();
 		msx_reset_n = 1'b1;
 		repeat( 20 ) @( posedge clk );
 		msx_check( "STATUS after power on", 16'h7FF2, 8'h20 );
+		check( "SSW2 cleared by power on", internal_soft_switch, 0 );
 
 		$display( "------------------------------------------------------------" );
 		$display( "PASS: %0d, FAIL: %0d", pass_count, fail_count );

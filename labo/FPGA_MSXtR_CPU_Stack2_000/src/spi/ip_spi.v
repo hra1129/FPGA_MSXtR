@@ -110,7 +110,8 @@ module ip_spi (
 	output	[7:0]	disk_done_seq,
 	output	[7:0]	disk_done_result,
 	output			disk_media_set,
-	output	[7:0]	disk_media_value
+	output	[7:0]	disk_media_value,
+	output			internal_soft_switch		//	SSW2 (25h, kept through MSX reset)
 );
 	localparam	[4:0]	ST_IDLE				 = 5'd0;
 	localparam	[4:0]	ST_COMMAND			 = 5'd1;
@@ -172,6 +173,7 @@ module ip_spi (
 	localparam [5:0] ST_DISK_WR_DATA = 6'd47;
 	localparam [5:0] ST_DISK_RESULT = 6'd48;
 	localparam [5:0] ST_DISK_MEDIA = 6'd49;
+	localparam [5:0] ST_INTERNAL_SOFT = 6'd50;
 	localparam [3:0] DISK_INFO_BYTES = 4'd9;		//	status, seq, cmd, drive, media, sector[31:0]
 	reg		[7:0]	ff_disk_op;
 	reg		[7:0]	ff_disk_arg_seq;
@@ -193,6 +195,7 @@ module ip_spi (
 	reg		[4:0]	ff_trace_byte_index;
 	reg [5:0] ff_state;
 	reg [1:0] ff_slot1_rom_mode;
+	reg ff_internal_soft;
 	reg [1:0] ff_srom_operation;
 	reg [23:0] ff_srom_address;
 	reg [8:0] ff_srom_length;
@@ -217,6 +220,7 @@ module ip_spi (
 	assign srom_buffer_index = ff_srom_index;
 	assign srom_buffer_wdata = spi_rdata;
 	assign slot1_rom_mode = ff_slot1_rom_mode;
+	assign internal_soft_switch = ff_internal_soft;
 	assign slot_trace_read_index = ff_trace_read_index;
 	assign slot_trace_control_write = ff_trace_control_toggle ^ ff_trace_control_toggle_d;
 	assign slot_trace_control = ff_trace_control;
@@ -289,6 +293,7 @@ module ip_spi (
 		if( !reset_n ) begin
 			ff_state					<= ST_IDLE;
 			ff_slot1_rom_mode			<= 2'b00;
+			ff_internal_soft			<= 1'b0;
 			ff_bus_address				<= 16'd0;
 			ff_bus_wdata				<= 8'd0;
 			ff_bus_io					<= 1'b0;
@@ -436,6 +441,7 @@ module ip_spi (
 			//   22h, seq, dummy(ack), data x 512   ... Disk buffer write (ack 00h: accepted / 01h: rejected, data only when accepted)
 			//   23h, seq, result, dummy(ack)       ... Disk request done (result bit7: ERROR, bit6-0: ERRCODE)
 			//   24h, media_state                   ... Disk media state (bit0: READY, bit1: WPROT, bit7: set CHANGED, spi_intr on completion)
+			//   25h, switch                        ... Internal software switch SSW2 (bit0: 1 = ON, spi_intr on completion)
 			//   FFh                               ... presence check
 			ST_COMMAND: begin
 				if( spi_rdata_en ) begin
@@ -601,7 +607,9 @@ module ip_spi (
 						ff_srom_rejection <= !cpu_sel[1] ? 8'd2 : srom_status[0] ? 8'd6 : 8'd0;
 						ff_bus_write <= 1'b0;
 						ff_srom_operation <= 2'd3;
-						ff_state <= ST_SROM_LAUNCH;
+						ff_state <= ST_SROM_ADDR_L;
+						ff_spi_valid <= 1'b1;
+						ff_spi_write <= 1'b0;
 					end
 					8'h18: begin
 						ff_bus_write <= 1'b0;
@@ -646,6 +654,13 @@ module ip_spi (
 					8'h24: begin
 						ff_bus_write <= 1'b1;
 						ff_state <= ST_DISK_MEDIA;
+						ff_spi_valid <= 1'b1;
+						ff_spi_write <= 1'b0;
+					end
+					8'h25: begin
+						//	内蔵ソフトスイッチ (SSW2) の設定。引数 bit0 = 1: ON
+						ff_bus_write <= 1'b1;
+						ff_state <= ST_INTERNAL_SOFT;
 						ff_spi_valid <= 1'b1;
 						ff_spi_write <= 1'b0;
 					end
@@ -820,9 +835,14 @@ module ip_spi (
 			ST_SROM_ADDR_H: begin
 				if( spi_rdata_en ) begin
 					ff_srom_address[23:16] <= spi_rdata;
-					ff_state <= ff_srom_operation == 2'd1 ? ST_SROM_LENGTH : ST_SROM_DATA;
-					ff_spi_valid <= 1'b1;
-					ff_spi_write <= 1'b0;
+					if( ff_srom_operation == 2'd3 ) begin
+						ff_state <= ST_SROM_LAUNCH;
+					end
+					else begin
+						ff_state <= ff_srom_operation == 2'd1 ? ST_SROM_LENGTH : ST_SROM_DATA;
+						ff_spi_valid <= 1'b1;
+						ff_spi_write <= 1'b0;
+					end
 				end
 			end
 			ST_SROM_LENGTH: begin
@@ -997,6 +1017,13 @@ module ip_spi (
 			end
 			ST_DISK_MEDIA: begin
 				if( spi_rdata_en ) begin
+					ff_spi_intr_req <= 1'b1;
+					ff_state <= ST_IDLE;
+				end
+			end
+			ST_INTERNAL_SOFT: begin
+				if( spi_rdata_en ) begin
+					ff_internal_soft <= spi_rdata[0];
 					ff_spi_intr_req <= 1'b1;
 					ff_state <= ST_IDLE;
 				end

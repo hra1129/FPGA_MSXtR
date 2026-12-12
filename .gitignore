@@ -26,3 +26,4 @@ build
 __pycache__
 vectors.txt
 data_sheet
+rom_disk_image

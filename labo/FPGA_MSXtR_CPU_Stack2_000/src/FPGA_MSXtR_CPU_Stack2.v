@@ -77,6 +77,15 @@ module fpga_msxtr_cpu_stack2 (
 	//	is stored in the last 256KB of the flash.
 	localparam [23:0] FLASH_SIZE = 24'h800000;
 	localparam [23:0] KANJI_BASE = FLASH_SIZE - 24'h040000;	//	= 24'h7C0000
+	//	The SLOT#3-3 (panasonic mapper) ROM image (4MB) is stored just before
+	//	the kanji ROM, and copied to the Serial SRAM 400000h-7FFFFFh at boot.
+	//	The Pico can access the flash from SLOT33_BASE to the end.
+	localparam [23:0] SLOT33_BASE = KANJI_BASE - 24'h400000;	//	= 24'h3C0000
+`ifdef SLOT33_COPY_SIZE
+	localparam [23:0] SLOT33_COPY_SIZE = `SLOT33_COPY_SIZE;		//	for simulation
+`else
+	localparam [23:0] SLOT33_COPY_SIZE = 24'h400000;
+`endif
 
 	wire			clk42m;
 	wire			clk215m;
@@ -149,6 +158,7 @@ module fpga_msxtr_cpu_stack2 (
 	wire	[31:0]	w_r800_cache_fill_wait;
 	wire	[1:0]	w_cpu_sel;
 	wire			w_z80_run_req;
+	wire			w_s2026_z80_run_req;
 	wire			w_z80_run_ack;
 	wire			w_r800_run_req;
 	wire			w_r800_cache_ready;
@@ -332,6 +342,13 @@ module fpga_msxtr_cpu_stack2 (
 	wire	[7:0]	w_disk_done_result;
 	wire			w_disk_media_set;
 	wire	[7:0]	w_disk_media_value;
+	wire			w_internal_soft_switch;
+	wire			w_romdisk_busy;
+	wire			w_romdisk_req;
+	wire			w_romdisk_aux_req;
+	wire	[22:0]	w_romdisk_address;
+	wire	[63:0]	w_romdisk_rdata;
+	wire			w_romdisk_done;
 
 	wire			w_device_rtc_cs;
 	wire			w_device_rtc_ready;
@@ -365,11 +382,11 @@ module fpga_msxtr_cpu_stack2 (
 	wire	[7:0]	w_device_ssram_rdata;
 	wire			w_device_ssram_rdata_en;
 	wire			w_ssram_startup_busy;
-	wire	[21:0]	w_ssram_address;				//	{ mapper_segment, device_address[13:0] }
+	wire	[22:0]	w_ssram_address;				//	{ 0, mapper_segment, device_address[13:0] } or { 1, panasonic_bank, device_address[12:0] }
 	wire			w_cache_ssram_cs;
 	wire			w_cache_ssram_write;
 	wire			w_cache_ssram_valid;
-	wire	[21:0]	w_cache_ssram_address;
+	wire	[22:0]	w_cache_ssram_address;
 	wire	[7:0]	w_cache_ssram_wdata;
 	wire			w_cache_ssram_ready;
 	wire	[7:0]	w_cache_ssram_rdata;
@@ -377,7 +394,29 @@ module fpga_msxtr_cpu_stack2 (
 	wire			w_cache_ssram_burst;
 	wire	[63:0]	w_cache_ssram_burst_rdata;
 	wire			w_cache_ssram_burst_rdata_en;
+	wire			w_sram_cs;
+	wire			w_sram_write;
+	wire			w_sram_valid;
+	wire	[22:0]	w_sram_address;
+	wire	[7:0]	w_sram_wdata;
+	wire			w_sram_ready;
+	wire			w_sram_burst;
+	wire			w_sram_rdata_en;
+	wire	[63:0]	w_sram_burst_rdata;
+	wire			w_sram_burst_rdata_en;
+	wire			w_slot33_copy_busy;
+	wire	[21:0]	w_slot33_copy_address;
+	wire	[7:0]	w_slot33_copy_data;
+	wire			w_slot33_copy_valid;
+	wire			w_slot33_copy_ready;
+	wire			w_device_panasonic_cs;
+	wire			w_device_panasonic_ready;
+	wire	[7:0]	w_device_panasonic_rdata;
+	wire			w_device_panasonic_rdata_en;
+	wire			w_panasonic_ssram_sel;
+	wire	[8:0]	w_panasonic_bank;				//	SRAM address [21:13]
 	wire			w_slot3_0_selected;
+	wire			w_slot3_3_selected;
 	wire	[1:0]	w_access_primary_slot;
 	wire	[1:0]	w_access_secondary_slot3;
 
@@ -575,7 +614,7 @@ module fpga_msxtr_cpu_stack2 (
 	end
 
 	always @( posedge clk42m ) begin
-		if( w_ssram_startup_busy ) begin
+		if( w_ssram_startup_busy || w_slot33_copy_busy ) begin
 			ff_z80_reset_n			<= 1'b0;
 			ff_r800_reset_n			<= 1'b0;
 		end
@@ -720,7 +759,8 @@ module fpga_msxtr_cpu_stack2 (
 		.disk_done_seq					( w_disk_done_seq					),
 		.disk_done_result				( w_disk_done_result				),
 		.disk_media_set					( w_disk_media_set					),
-		.disk_media_value				( w_disk_media_value				)
+		.disk_media_value				( w_disk_media_value				),
+		.internal_soft_switch			( w_internal_soft_switch			)
 	);
 
 	cmcu_inst u_cmcu_inst (
@@ -844,7 +884,7 @@ module fpga_msxtr_cpu_stack2 (
 		.msx_reset_n					( ff_s2026_reset_n					),
 		.clk							( clk42m							),
 		.cpu_pause						( w_msx_pause						),
-		.z80_run_req					( w_z80_run_req						),
+		.z80_run_req					( w_s2026_z80_run_req				),
 		.z80_run_ack					( w_z80_run_ack						),
 		.r800_run_req					( w_r800_run_req					),
 		.r800_run_ack					( w_r800_run_ack					),
@@ -863,7 +903,8 @@ module fpga_msxtr_cpu_stack2 (
 		.z80_active						( w_z80_active						),
 		.r800_active					( w_r800_active						),
 		.processor_mode					( w_processor_mode					),		//	0: Z80, 1: R800
-		.cpu_sel						( w_cpu_sel							)
+		.cpu_sel						( w_cpu_sel							),
+		.internal_soft_switch			( w_internal_soft_switch			)
 	);
 
 	// --------------------------------------------------------------------
@@ -1028,6 +1069,10 @@ module fpga_msxtr_cpu_stack2 (
 		.device_ssram_rdata				( w_device_ssram_rdata				),
 		.device_ssram_rdata_en			( w_device_ssram_rdata_en			),
 		.device_ssram_ready				( w_device_ssram_ready				),
+		.device_panasonic_rdata			( w_device_panasonic_rdata			),
+		.device_panasonic_rdata_en		( w_device_panasonic_rdata_en		),
+		.device_panasonic_ready			( w_device_panasonic_ready			),
+		.panasonic_ssram_sel			( w_panasonic_ssram_sel				),
 		.device_rtc_rdata				( w_device_rtc_rdata				),
 		.device_rtc_rdata_en			( w_device_rtc_rdata_en				),
 		.device_rtc_ready				( w_device_rtc_ready				),
@@ -1060,6 +1105,7 @@ module fpga_msxtr_cpu_stack2 (
 		.memory_mapper_cs				( w_device_mapper_cs				),
 		.dos_mapper_cs					( w_device_dos_mapper_cs			),
 		.ssram_cs						( w_device_ssram_cs					),
+		.panasonic_cs					( w_device_panasonic_cs				),
 		.rtc_cs							( w_device_rtc_cs					),
 		.ssg_cs							( w_device_ssg_cs					),
 		.kanji_rom_cs					( w_device_kanji_rom_cs				),
@@ -1071,6 +1117,7 @@ module fpga_msxtr_cpu_stack2 (
 		.access_primary_slot			( w_access_primary_slot				),
 		.access_secondary_slot3			( w_access_secondary_slot3			),
 		.slot3_0_selected				( w_slot3_0_selected				),
+		.slot3_3_selected				( w_slot3_3_selected				),
 		.secondary_cs					( w_device_secondary_cs				),
 		.ssram_active					( w_device_ssram_active				),
 		.device_rdata					( w_peripheral_rdata				),
@@ -1110,7 +1157,12 @@ module fpga_msxtr_cpu_stack2 (
 		.disk_done_seq					( w_disk_done_seq					),
 		.disk_done_result				( w_disk_done_result				),
 		.disk_media_set					( w_disk_media_set					),
-		.disk_media_value				( w_disk_media_value				)
+		.disk_media_value				( w_disk_media_value				),
+		.rom_busy						( w_romdisk_busy					),
+		.rom_req						( w_romdisk_req						),
+		.rom_address					( w_romdisk_address					),
+		.rom_rdata						( w_romdisk_rdata					),
+		.rom_done						( w_romdisk_done					)
 	);
 
 	// --------------------------------------------------------------------
@@ -1165,7 +1217,10 @@ module fpga_msxtr_cpu_stack2 (
 	//	Kanji ROM (in the Config flash, via u_config_rom)
 	// --------------------------------------------------------------------
 	ip_kanji_rom #(
-		.KANJI_BASE						( KANJI_BASE						)
+		.KANJI_BASE						( KANJI_BASE						),
+		.PICO_BASE						( SLOT33_BASE						),
+		.COPY_BASE						( SLOT33_BASE						),
+		.COPY_SIZE						( SLOT33_COPY_SIZE					)
 	) u_kanji_rom (
 		.reset							( ~ff_spi_reset_n					),
 		.clk							( clk42m							),
@@ -1181,6 +1236,12 @@ module fpga_msxtr_cpu_stack2 (
 		.pico_buffer_rdata				( w_srom_buffer_rdata				),
 		.pico_done						( w_srom_done						),
 		.pico_status					( w_srom_status						),
+		.copy_enable					( ~w_ssram_startup_busy				),
+		.copy_busy						( w_slot33_copy_busy				),
+		.copy_address					( w_slot33_copy_address				),
+		.copy_data						( w_slot33_copy_data				),
+		.copy_valid						( w_slot33_copy_valid				),
+		.copy_ready						( w_slot33_copy_ready				),
 		.bus_cs							( w_device_kanji_rom_cs				),
 		.bus_address					( w_device_address[1:0]				),
 		.bus_write						( w_device_write					),
@@ -1263,9 +1324,30 @@ module fpga_msxtr_cpu_stack2 (
 	);
 
 	// --------------------------------------------------------------------
-	//	Serial SRAM (memory access page1-3, address mapped by memory_mapper)
+	//	Panasonic mapper (SLOT#3-3)
 	// --------------------------------------------------------------------
-	assign w_ssram_address	= { w_mapper_segment, w_device_address[13:0] };
+	panasonic_mapper u_panasonic_mapper (
+		.clk							( clk42m							),
+		.reset_n						( ff_mapper_reset_n					),
+		.slot_cs						( w_device_panasonic_cs				),
+		.bus_address					( w_device_address					),
+		.bus_write						( w_device_write					),
+		.bus_wdata						( w_device_wdata					),
+		.bus_valid						( w_device_valid_peripheral			),
+		.bus_ready						( w_device_panasonic_ready			),
+		.bus_rdata						( w_device_panasonic_rdata			),
+		.bus_rdata_en					( w_device_panasonic_rdata_en		),
+		.ssram_sel						( w_panasonic_ssram_sel				),
+		.bank							( w_panasonic_bank					)
+	);
+
+	// --------------------------------------------------------------------
+	//	Serial SRAM
+	//		000000h-3FFFFFh: SLOT#3-0 (address mapped by memory_mapper)
+	//		400000h-7FFFFFh: SLOT#3-3 (address mapped by panasonic_mapper)
+	// --------------------------------------------------------------------
+	assign w_ssram_address	= w_slot3_3_selected ? { 1'b1, w_panasonic_bank, w_device_address[12:0] } :
+							                       { 1'b0, w_mapper_segment, w_device_address[13:0] };
 
 	r800_cache u_r800_cache (
 		.reset_n						( ff_ssram_reset_n					),
@@ -1296,21 +1378,64 @@ module fpga_msxtr_cpu_stack2 (
 		.debug_fill_wait_cycles			( w_r800_cache_fill_wait			)
 	);
 
+	//	SLOT#3-3 image copy (flash -> Serial SRAM 400000h-7FFFFFh) at boot
+	//	and ROM disk burst reads (disk_if, Serial SRAM 600000h-7FFFFFh)
+	assign w_cache_ssram_burst_rdata	= w_sram_burst_rdata;
+
+	//	The CZ80 bus has a fixed deadline per memory cycle (no WAIT for
+	//	internal devices), so a Z80 SSRAM access must never queue behind
+	//	a ROM disk burst. The Z80 is frozen at its next M1 boundary while
+	//	a sector is transferred, and the bursts start only once it stopped.
+	assign w_z80_run_req				= w_s2026_z80_run_req && !w_romdisk_busy;
+	assign w_romdisk_aux_req			= w_romdisk_req && !w_z80_run_ack;
+
+	ssram_copy_writer u_ssram_copy_writer (
+		.reset_n						( ff_ssram_reset_n					),
+		.clk							( clk42m							),
+		.copy_address					( w_slot33_copy_address				),
+		.copy_data						( w_slot33_copy_data				),
+		.copy_valid						( w_slot33_copy_valid				),
+		.copy_ready						( w_slot33_copy_ready				),
+		.cache_cs						( w_cache_ssram_cs					),
+		.cache_address					( w_cache_ssram_address				),
+		.cache_write					( w_cache_ssram_write				),
+		.cache_valid					( w_cache_ssram_valid				),
+		.cache_wdata					( w_cache_ssram_wdata				),
+		.cache_ready					( w_cache_ssram_ready				),
+		.cache_burst					( w_cache_ssram_burst				),
+		.cache_rdata_en					( w_cache_ssram_rdata_en			),
+		.cache_burst_rdata_en			( w_cache_ssram_burst_rdata_en		),
+		.aux_req						( w_romdisk_aux_req					),
+		.aux_address					( w_romdisk_address					),
+		.aux_rdata						( w_romdisk_rdata					),
+		.aux_done						( w_romdisk_done					),
+		.sram_cs						( w_sram_cs							),
+		.sram_address					( w_sram_address					),
+		.sram_write						( w_sram_write						),
+		.sram_valid						( w_sram_valid						),
+		.sram_wdata						( w_sram_wdata						),
+		.sram_ready						( w_sram_ready						),
+		.sram_burst						( w_sram_burst						),
+		.sram_rdata_en					( w_sram_rdata_en					),
+		.sram_burst_rdata				( w_sram_burst_rdata				),
+		.sram_burst_rdata_en			( w_sram_burst_rdata_en				)
+	);
+
 	ssram u_ssram (
 		.n_reset						( ff_ssram_reset_n					),
 		.clk							( clk42m							),
 		.clk_serial						( clk215m							),
-		.bus_cs							( w_cache_ssram_cs					),
-		.bus_address					( w_cache_ssram_address				),
-		.bus_write						( w_cache_ssram_write				),
-		.bus_valid						( w_cache_ssram_valid				),
-		.bus_wdata						( w_cache_ssram_wdata				),
-		.bus_ready						( w_cache_ssram_ready				),
+		.bus_cs							( w_sram_cs							),
+		.bus_address					( w_sram_address					),
+		.bus_write						( w_sram_write						),
+		.bus_valid						( w_sram_valid						),
+		.bus_wdata						( w_sram_wdata						),
+		.bus_ready						( w_sram_ready						),
 		.bus_rdata						( w_cache_ssram_rdata				),
-		.bus_rdata_en					( w_cache_ssram_rdata_en			),
-		.bus_burst						( w_cache_ssram_burst				),
-		.bus_burst_rdata				( w_cache_ssram_burst_rdata			),
-		.bus_burst_rdata_en				( w_cache_ssram_burst_rdata_en		),
+		.bus_rdata_en					( w_sram_rdata_en					),
+		.bus_burst						( w_sram_burst						),
+		.bus_burst_rdata				( w_sram_burst_rdata				),
+		.bus_burst_rdata_en				( w_sram_burst_rdata_en				),
 		.startup_busy					( w_ssram_startup_busy				),
 		.sram_sclk						( sram_sclk							),
 		.sram_ce_n						( sram_ce_n							),

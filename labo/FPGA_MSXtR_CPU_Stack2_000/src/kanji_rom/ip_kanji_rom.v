@@ -11,10 +11,23 @@
 //		of the Config flash: flash_address = KANJI_BASE + kanji_offset.
 //		External behavior (CPU bus handshake, Pico operations and error
 //		codes) is unchanged from the dedicated-ROM implementation.
+//
+//	SLOT#3-3 ROM support:
+//		pico_address is an absolute flash address. Only the area
+//		PICO_BASE (3C0000h) - 7FFFFFh is accessible, so the FPGA
+//		bitstream at the beginning of the flash is never touched.
+//		The erase operation erases one 64KB block at pico_address.
+//		At power-on, and at the next MSX reset after the Pico programmed or
+//		erased the SLOT#3-3 image area, the image COPY_BASE - +COPY_SIZE (4MB) is
+//		streamed to copy_* (copy_address = offset in the image).
+//		copy_busy stays 1 until the copy completes (CPU reset hold).
 // -----------------------------------------------------------------------------
 
 module ip_kanji_rom #(
 	parameter [23:0] KANJI_BASE = 24'h7C0000,
+	parameter [23:0] PICO_BASE = 24'h3C0000,
+	parameter [23:0] COPY_BASE = 24'h3C0000,
+	parameter [23:0] COPY_SIZE = 24'h400000,
 	parameter c_poll_limit = 32'd429545400
 ) (
 	input			reset,
@@ -41,6 +54,13 @@ module ip_kanji_rom #(
 	output	[7:0]	pico_buffer_rdata,
 	output			pico_done,
 	output	[7:0]	pico_status,
+	//	SLOT#3-3 image copy (flash -> Serial SRAM)
+	input			copy_enable,
+	output			copy_busy,
+	output	[21:0]	copy_address,
+	output	[7:0]	copy_data,
+	output			copy_valid,
+	input			copy_ready,
 	//	Bus master interface to ip_spi_rom (u_config_rom)
 	output			crom_cs,
 	output			crom_address,
@@ -92,16 +112,21 @@ module ip_kanji_rom #(
 	localparam [5:0] S_PE_POLL_CHK	= 6'd38;
 	localparam [5:0] S_PE_NEXT		= 6'd39;
 	localparam [5:0] S_PE_NEXT2		= 6'd40;
+	localparam [5:0] S_COPY_BURST	= 6'd41;
+	localparam [5:0] S_COPY_LOOP	= 6'd42;
+	localparam [5:0] S_COPY_PUSH	= 6'd43;
 
 	localparam [2:0] JOB_NONE	= 3'd0;
 	localparam [2:0] JOB_SETUP	= 3'd1;
 	localparam [2:0] JOB_PREAD	= 3'd2;
 	localparam [2:0] JOB_PWRITE	= 3'd3;
 	localparam [2:0] JOB_PERASE	= 3'd4;
+	localparam [2:0] JOB_COPY	= 3'd5;
 
 	localparam [1:0] DEST_CPU		= 2'd0;
 	localparam [1:0] DEST_BUFFER	= 2'd1;
 	localparam [1:0] DEST_STATUS	= 2'd2;
+	localparam [1:0] DEST_COPY		= 2'd3;
 
 	reg [5:0] ff_state;
 	reg [5:0] ff_next_state;
@@ -123,7 +148,12 @@ module ip_kanji_rom #(
 	reg ff_selected;
 	reg ff_write_seen;
 	reg ff_jis2;
-	reg [1:0] ff_block;
+	reg ff_copy_pending;
+	reg ff_copy_armed;
+	reg [22:0] ff_copy_count;
+	reg [21:0] ff_copy_address;
+	reg [7:0] ff_copy_data;
+	reg ff_copy_valid;
 	reg [8:0] ff_byte_index;
 	reg [8:0] ff_length;
 	reg [7:0] ff_buffer [0:255];
@@ -146,12 +176,22 @@ module ip_kanji_rom #(
 	wire w_enabled;
 	wire w_request_invalid;
 	wire w_port_write;
+	wire w_copy_area;
+	wire w_copy_arm;
+	wire w_copy_finish;
 
 	assign w_enabled = bus_address[1] ? kanji2_en : kanji1_en;
-	assign w_request_invalid = (pico_operation == 2'd0) ||
-		(pico_operation != 2'd3 && (pico_address > 24'h03FFFF || pico_length == 9'd0 ||
-		pico_length > 9'd256 || ({1'b0, pico_address} + pico_length) > 25'h0040000)) ||
-		(pico_operation == 2'd2 && (pico_address[7:0] != 8'd0 || pico_length != 9'd256));
+	assign w_request_invalid = (pico_operation == 2'd0) || pico_address[23] || (pico_address < PICO_BASE) ||
+		(pico_operation != 2'd3 && (pico_length == 9'd0 ||
+		pico_length > 9'd256 || ({1'b0, pico_address} + pico_length) > 25'h0800000)) ||
+		(pico_operation == 2'd2 && (pico_address[7:0] != 8'd0 || pico_length != 9'd256)) ||
+		(pico_operation == 2'd3 && pico_address[15:0] != 16'd0);
+	assign w_copy_area = ({1'b0, pico_address} >= {1'b0, COPY_BASE}) &&
+		({1'b0, pico_address} < ({1'b0, COPY_BASE} + {1'b0, COPY_SIZE}));
+	//	A Pico program/erase in the SLOT#3-3 image area is accepted
+	assign w_copy_arm = ff_state == S_IDLE && pico_request && pico_owned && !w_request_invalid &&
+		pico_operation[1] && w_copy_area;
+	assign w_copy_finish = ff_state == S_JOB_DONE && ff_job == JOB_COPY;
 	assign w_port_write = !kanji_reset && !pico_owned && bus_cs && bus_valid && bus_write &&
 		!ff_write_seen && (!ff_busy || ff_cpu_read);
 	assign bus_ready = !ff_busy || (bus_write && ff_cpu_read);
@@ -165,6 +205,32 @@ module ip_kanji_rom #(
 	assign crom_write = ff_crom_write;
 	assign crom_valid = ff_crom_valid;
 	assign crom_wdata = ff_crom_wdata;
+	assign copy_busy = ff_copy_pending;
+	assign copy_address = ff_copy_address;
+	assign copy_data = ff_copy_data;
+	assign copy_valid = ff_copy_valid;
+
+	always @( posedge clk ) begin
+		if( reset ) begin
+			ff_copy_pending <= 1'b1;
+			ff_copy_armed <= 1'b0;
+		end
+		else begin
+			if( w_copy_finish ) begin
+				ff_copy_pending <= 1'b0;
+			end
+			else if( ff_copy_armed && kanji_reset ) begin
+				ff_copy_pending <= 1'b1;
+			end
+
+			if( w_copy_arm ) begin
+				ff_copy_armed <= 1'b1;
+			end
+			else if( kanji_reset ) begin
+				ff_copy_armed <= 1'b0;
+			end
+		end
+	end
 
 	always @( posedge clk ) begin
 		ff_buffer_read <= ff_buffer[pico_buffer_index];
@@ -238,7 +304,10 @@ module ip_kanji_rom #(
 			ff_release_req <= 1'b0;
 			ff_selected <= 1'b0;
 			ff_jis2 <= 1'b0;
-			ff_block <= 2'd0;
+			ff_copy_count <= 23'd0;
+			ff_copy_address <= 22'd0;
+			ff_copy_data <= 8'hFF;
+			ff_copy_valid <= 1'b0;
 			ff_byte_index <= 9'd0;
 			ff_length <= 9'd0;
 			ff_buf_wr_en <= 1'b0;
@@ -256,9 +325,10 @@ module ip_kanji_rom #(
 			ff_crom_valid <= 1'b0;
 			ff_crom_wdata <= 8'd0;
 		end
-		else if( ff_cpu_read && (kanji_reset || pico_owned) ) begin
-			// Abort the CPU read stream (ip_spi_rom side is released
-			// by the ACCESS_END issued in the next prologue).
+		else if( (ff_cpu_read || ff_job == JOB_COPY) && (kanji_reset || pico_owned) ) begin
+			// Abort the CPU read stream or the SLOT#3-3 copy (ip_spi_rom
+			// side is released by the ACCESS_END issued in the next
+			// prologue). An aborted copy stays pending and restarts.
 			ff_state <= S_IDLE;
 			ff_job <= JOB_NONE;
 			ff_cpu_read <= 1'b0;
@@ -272,6 +342,7 @@ module ip_kanji_rom #(
 			ff_release_req <= ff_stream_open;
 			ff_crom_valid <= 1'b0;
 			ff_buf_wr_en <= 1'b0;
+			ff_copy_valid <= 1'b0;
 		end
 		else if( w_port_write ) begin
 			ff_crom_valid <= 1'b0;
@@ -306,6 +377,7 @@ module ip_kanji_rom #(
 			ff_done <= 1'b0;
 			ff_rdata_en <= 1'b0;
 			ff_buf_wr_en <= 1'b0;
+			ff_copy_valid <= 1'b0;
 			if( ff_busy && ff_operation >= 2'd2 ) begin
 				ff_poll_count <= ff_poll_count + 32'd1;
 			end
@@ -333,24 +405,33 @@ module ip_kanji_rom #(
 						ff_byte_index <= 9'd0;
 						ff_poll_count <= 32'd0;
 						ff_busy <= 1'b1;
-						ff_block <= 2'd0;
+						ff_address <= pico_address;
 						case( pico_operation )
 						2'd1: begin
-							ff_address <= KANJI_BASE + pico_address;
 							ff_length <= pico_length;
 							ff_job <= JOB_PREAD;
 						end
 						2'd2: begin
-							ff_address <= KANJI_BASE + pico_address;
 							ff_job <= JOB_PWRITE;
 						end
 						default: begin
-							ff_address <= KANJI_BASE;
 							ff_job <= JOB_PERASE;
 						end
 						endcase
 						ff_state <= S_PROLOGUE;
 					end
+				end
+				else if( ff_copy_pending && copy_enable && !kanji_reset && !pico_owned ) begin
+					ff_operation <= 2'd1;
+					ff_cpu_read <= 1'b0;
+					ff_cpu_setup <= 1'b0;
+					ff_stream_valid <= 1'b0;
+					ff_setup_pending <= 1'b0;
+					ff_busy <= 1'b1;
+					ff_address <= COPY_BASE;
+					ff_copy_count <= 23'd0;
+					ff_job <= JOB_COPY;
+					ff_state <= S_PROLOGUE;
 				end
 				else if( !kanji_reset && !pico_owned && bus_cs && bus_valid && !bus_write ) begin
 					if( w_enabled && !ff_stream_valid && ff_setup_pending && (bus_address[1] == ff_jis2) ) begin
@@ -433,6 +514,10 @@ module ip_kanji_rom #(
 						ff_wel_next <= S_PE_WEL;
 						ff_state <= S_WREN;
 					end
+					JOB_COPY: begin
+						ff_addr_next <= S_COPY_BURST;
+						ff_state <= S_ADDR_CMD;
+					end
 					default: begin
 						ff_state <= S_IDLE;
 					end
@@ -475,6 +560,9 @@ module ip_kanji_rom #(
 					end
 					DEST_STATUS: begin
 						ff_flash_status <= crom_rdata;
+					end
+					DEST_COPY: begin
+						ff_copy_data <= crom_rdata;
 					end
 					default: begin
 						ff_buf_wr_en <= 1'b1;
@@ -589,9 +677,39 @@ module ip_kanji_rom #(
 				ff_stream_open <= 1'b0;
 				ff_state <= S_WR_A;
 			end
+			S_COPY_BURST: begin
+				ff_crom_address <= 1'b0;
+				ff_crom_write <= 1'b1;
+				ff_crom_wdata <= 8'h02;
+				ff_crom_valid <= 1'b1;
+				ff_next_state <= S_COPY_LOOP;
+				ff_stream_open <= 1'b1;
+				ff_state <= S_WR_A;
+			end
+			S_COPY_LOOP: begin
+				if( ff_copy_count == COPY_SIZE[22:0] ) begin
+					ff_state <= S_JOB_ENDCMD;
+				end
+				else begin
+					ff_crom_address <= 1'b1;
+					ff_crom_write <= 1'b0;
+					ff_crom_valid <= 1'b1;
+					ff_rd_dest <= DEST_COPY;
+					ff_next_state <= S_COPY_PUSH;
+					ff_state <= S_RD_A;
+				end
+			end
+			S_COPY_PUSH: begin
+				if( copy_ready ) begin
+					ff_copy_valid <= 1'b1;
+					ff_copy_address <= ff_copy_count[21:0];
+					ff_copy_count <= ff_copy_count + 23'd1;
+					ff_state <= S_COPY_LOOP;
+				end
+			end
 			S_JOB_DONE: begin
 				ff_busy <= 1'b0;
-				ff_done <= 1'b1;
+				ff_done <= (ff_job != JOB_COPY);
 				ff_job <= JOB_NONE;
 				ff_state <= S_IDLE;
 			end
@@ -779,16 +897,7 @@ module ip_kanji_rom #(
 				ff_state <= S_WR_A;
 			end
 			S_PE_NEXT2: begin
-				if( ff_block == 2'd3 ) begin
-					ff_state <= S_JOB_DONE;
-				end
-				else begin
-					ff_block <= ff_block + 2'd1;
-					ff_address <= KANJI_BASE + {ff_block + 2'd1, 16'd0};
-					ff_poll_count <= 32'd0;
-					ff_wel_next <= S_PE_WEL;
-					ff_state <= S_WREN;
-				end
+				ff_state <= S_JOB_DONE;
 			end
 			default: begin
 				ff_state <= S_IDLE;

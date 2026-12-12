@@ -29,6 +29,7 @@ spi_cs_n = L にして、次の 1byte を送ります。
 - 22h ... ディスクバッファへの書き込み (disk_if)
 - 23h ... ディスク要求の完了通知 (disk_if)
 - 24h ... ディスクのメディア状態の設定 (disk_if)
+- 25h ... 内蔵ソフトスイッチ (SSW2) の設定
 - FFh ... FPGA 存在確認
 
 # FPGA I/O 書き込み要求
@@ -196,6 +197,15 @@ disk_if (MSX のディスクドライバーとのセクター単位の I/F) 用�
 |23h|SEQ、結果 (bit7: ERROR, bit6-0: ERRCODE) を送る → 応答 00h / 01h|
 |24h|メディア状態 (bit0: READY, bit1: WPROT, bit7: CHANGED を立てる) を送る|
 
+# 内蔵ソフトスイッチ (25h)
+S1990 (S2026) のレジスタ 5 の bit6 (SSW2) に見える、内蔵ソフトスイッチの状態を設定します。
+値は FPGA のコンフィグ直後に 0 (OFF) になり、MSX のリセットでは変わりません。MSX からはすぐに読めます。
+
+|順番|値|内容|
+|---|---|---|
+|#1|25h|内蔵ソフトスイッチの設定|
+|#2|00h / 01h|bit0 = 1: ON、0: OFF|
+
 # FPGA 存在確認
 FPGAが存在するかどうかを確認する要求です。
 
@@ -244,6 +254,7 @@ CSn=L にした時点では、通常の応答用の `spi_intr` (L から始ま�
 | `11h` Keyboard | LED応答・キーマトリクス転送のSPI制御に使用。通常の完了ACKではない | 規定byte数を送受信してCSnをHにする |
 | `20h`-`23h` Disk | 応答byteをSPI送信シフタへロードするたびにH、そのbyteの送信完了でL (12h と同じ) | 応答byteごとに`spi_intr=H`を待って受信する。Pico→FPGAのbyteは intr を待たずに送る |
 | `24h` Disk media | メディア状態の受信完了後 | `spi_intr=H`を待ってCSnをHにする |
+| `25h` Internal soft switch | スイッチ状態の受信完了後 | `spi_intr=H`を待ってCSnをHにする |
 | `06h`-`09h`, `0Bh`, `0Ch`, `0Dh`, `0Fh`, `FFh` | SPI応答byteの送信準備時点。書込み完了ACKではない | 規定byteを送信後、CSnをHにする |
 
 書込みコマンドのACKは、SPIシフタの送信準備ではなく、内部バスの`bus_ready`を根拠にする。

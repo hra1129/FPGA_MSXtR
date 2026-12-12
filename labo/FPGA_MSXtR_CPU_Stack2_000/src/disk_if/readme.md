@@ -35,7 +35,15 @@
 - モードは Pico 側のキー操作で切り替わる。切り替えたときは「ディスク交換」として MSX に見える (§6)。
 - SD 直接モードでは、セクター 0 がパーティションテーブル (MBR) のこともある。**MBR の解釈 (パーティションの開始 LBA への変換) はドライバー側でやる (MUST)**。disk_if は受け取ったセクター番号をそのまま SD に渡す。
 - 範囲外のセクターを指定したときは、エラー 8 (Record not found) が返る。
-- ドライブは当面 1 台 (DRIVE=0) だけ。DRIVE が 0 以外のときは、エラー 2 (Not ready) が返る。
+- DRIVE=0 が上の SD (Pico) のドライブ。DRIVE=1 は ROM Disk (§1.2)。それ以外のときは、エラー 2 (Not ready) が返る。
+
+### 1.2 ROM Disk (DRIVE=1、IFVER 03h)
+
+- SLOT#3-3 の panasonic mapper ROM のバンク 100h〜1FFh (SSRAM 600000h〜7FFFFFh、2MB) を、512 バイト × 4096 セクターのディスクとして読む。セクター N は SSRAM 600000h + N × 512。中身は `controller/bios_image_tool/make_rom_disk.py` で作る FAT12 (メディア ID F8h)。
+- READ は Pico を通さず、FPGA が SSRAM から直接バッファに読み込む (SEQ は進まず、DISK_REQ も立たない)。BUSY 中の ABORT は無視する (すぐに終わるので)。
+- セクター 4096 以上はエラー 8 (Record not found)。WRITE は常にエラー 0 (Write protected)。
+- READY、WPROT、CHANGED は SD ドライブ (DRIVE=0) の状態で、ROM Disk とは関係ない。
+- ROM Disk を使うかどうかは、ドライバーが初期化時に S1990 の R#5 bit6 (内蔵ソフトスイッチ、1 = ON) を見て決める (I/O ポート E4h に 5 を書いてから E5h を読む)。このスイッチは Pico が SPI 25h で設定する (`src/spi/readme.md`)。disk_if は、スイッチが OFF でも DRIVE=1 の READ に応答する。
 
 ## 2. 前提条件 (アドレスとスロット)
 
@@ -58,7 +66,7 @@
 | 7FF0h | (ROM) | BANK | 既存。DOS ROM のバンク |
 | 7FF1h | 予約 (FFh) | 無視 | 既存の挙動を残す。使わない |
 | 7FF2h | STATUS | CMD | §4、§5 |
-| 7FF3h | DRIVE | DRIVE | ドライブ番号。当面は 0 だけ |
+| 7FF3h | DRIVE | DRIVE | ドライブ番号。0 = SD、1 = ROM Disk (§1.2) |
 | 7FF4h | MEDIA | MEDIA | メディア ID (DSKIO の C レジスタの値)。Pico は参考に使うだけ |
 | 7FF5h | SECTOR bit7〜0 | SECTOR bit7〜0 | 論理セクター番号 (32bit、リトルエンディアン) |
 | 7FF6h | SECTOR bit15〜8 | SECTOR bit15〜8 | |
@@ -66,12 +74,12 @@
 | 7FF8h | SECTOR bit31〜24 | SECTOR bit31〜24 | |
 | 7FF9h | DATA | DATA | 512 バイトバッファへの窓。アクセスするたびにポインタが 1 進む (§7) |
 | 7FFAh | ERRCODE | 無視 | 最後に完了したコマンドのエラーコード (§8) |
-| 7FFBh | IFVER (02h) | 無視 | I/F の版。この版では 02h (01h はデータ窓のない旧版) |
+| 7FFBh | IFVER (03h) | 無視 | I/F の版。この版では 03h (02h は ROM Disk のない版、01h はデータ窓のない旧版) |
 
 - **BUSY=1 の間は、DRIVE、MEDIA、SECTOR、DATA への書き込みを無視する。** CMD への書き込みも ABORT 以外は無視する。
 - BUSY=1 の間に DATA を読むと FFh が返り、ポインタは進まない。
 - DRIVE、MEDIA、SECTOR は書いた値を読み返せる。コマンドを実行しても値は変わらない (続けて次のセクターを読むときは SECTOR だけ書き換えればよい)。
-- I/F の有無は、7FFBh が 02h かどうかで判定できる (SHOULD)。FFh などそれ以外なら、この I/F はないものとする。データ窓を使うドライバーは、01h (旧版) を「I/F なし」として扱う (旧版の FPGA では 7F00h〜7F3Fh が ROM のままなので)。
+- I/F の有無は、7FFBh が 02h か 03h かで判定できる (SHOULD)。ROM Disk (DRIVE=1) は 03h のときだけ使える。FFh などそれ以外なら、この I/F はないものとする。データ窓を使うドライバーは、01h (旧版) を「I/F なし」として扱う (旧版の FPGA では 7F00h〜7F3Fh が ROM のままなので)。
 
 ## 4. STATUS (7FF2h 読み出し)
 
@@ -148,7 +156,7 @@ ERRCODE の値は、**DSKIO が A レジスタで返すエラーコードその�
 
 ### 9.1 DSKIO の流れ
 
-1. 7FFBh が 02h であることを確かめる。初期化時に 1 回だけでよい。
+1. 7FFBh が 02h か 03h であることを確かめる。初期化時に 1 回だけでよい。
 2. STATUS を読む。READY=0 なら、エラー 2 で返す。WRITE のときに WPROT=1 なら、エラー 0 で返してよい。
 3. 1 セクターずつ次を繰り返す。
    - READ: DRIVE/MEDIA/SECTOR を書く → CMD=01h → 完了を待つ → 512 バイトを転送先へコピーする → ERROR=1 なら ERRCODE を返して終わる。
@@ -316,7 +324,9 @@ dif_dskchg:
 - READY と WPROT は、FPGA の電源投入時のリセットでのみ 0 に初期化する (MSX リセットでは消えない)。CHANGED は MSX リセットで 1 にする。
 - Pico と FPGA が同じサイクルに 23h の受理と MSX の ABORT を受けた場合は、23h の完了を優先する (Pico に返す 00h と FPGA の状態が食い違わないようにするため)。
 - `fdc_interrupt` は廃止した (INT には何もつながない)。
-- テスト: `src/disk_if/test_001` (dos_mapper + ip_spi の結合テスト、`run.bat`)。
+- ROM Disk (DRIVE=1 の READ): `rom_req` を出したまま、`rom_address` = 600000h + セクター × 512 + 8 × i で 8 バイトのバースト読み出しを 64 回行う。`ssram_copy_writer` の aux ポートが、R800 キャッシュの要求の合間に SSRAM のバースト読み出しを行い、`rom_done` で返す。BUSY は `ff_busy | ff_rom_busy` で、`disk_req` (DISK_REQ) は Pico 向けの要求のときだけ立つ。
+- CZ80 の内部バスはメモリサイクルごとに締め切りがあり (内部デバイスには WAIT が入らない)、バースト読み出し (1 回約 1µs) の後ろに並ぶと、読み出しは不定値になり書き込みは失われる。そこで、`rom_busy` (= `ff_rom_busy`) の間はトップで Z80 の `run_req` を落として次の M1 境界で凍結し、`run_ack` = 0 を確かめてから `rom_req` を aux ポートへ渡す。Z80 は 1 セクター (約 60µs) の間止まる。R800 は要求を受理まで保持するので、止めない。
+- テスト: `src/disk_if/test_001` (dos_mapper + ip_spi の結合テスト、`run.bat`)、`src/ssram/test_003` (aux ポートの調停)、`src/test_009` (R800 で読み出し)、`src/test_010` (Z80 で読み出し。転送中にスタックと RAM を使い、Z80 の SSRAM アクセスの締め切り違反を検出する)。
 
 ## 11. SPI コマンド (Pico → FPGA、追加分)
 
@@ -426,3 +436,5 @@ dif_dskchg:
 | 0.3 | 2026-11-26 | Pico ファームを実装。§12 を実装に合わせて修正 (fast seek は使わない、読み取り専用属性なら WPROT=1、D キーでモード切り替え、SD アクセスは Core 0)。MSX から見た動作の変更はなし |
 | 0.4 | 2026-12-01 | LDI/LDIR 用のデータ窓 7F00h〜7F3Fh (バンク 0、1、3) を追加し、IFVER を 02h にした。ドライバーを LDI 方式に変更。Pico 側と SPI コマンドの変更はなし |
 | 0.5 | 2026-12-06 | §12 にフォーマット要求 (CALL FORMAT、SECTOR=FFFFFF0xh の WRITE) を追加。FPGA と SPI コマンドの変更はなし |
+| 0.6 | 2026-12-12 | ROM Disk (DRIVE=1、§1.2) を追加し、IFVER を 03h にした。内蔵ソフトスイッチ (S1990 R#5 bit6、SPI 25h) で ROM Disk の有無をドライバーが決める |
+| 0.7 | 2026-12-12 | ROM Disk の転送中は Z80 を凍結する (`rom_busy`)。Z80 の SSRAM アクセスがバースト読み出しの後ろに並んで壊れる問題の修正。MSX から見た動作の変更はなし |

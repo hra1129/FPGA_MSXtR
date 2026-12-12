@@ -54,6 +54,10 @@ module address_decode (
 	input	[7:0]	device_ssram_rdata,
 	input			device_ssram_rdata_en,
 	input			device_ssram_ready,
+	input	[7:0]	device_panasonic_rdata,
+	input			device_panasonic_rdata_en,
+	input			device_panasonic_ready,
+	input			panasonic_ssram_sel,		//	1: the SLOT#3-3 access goes to the Serial SRAM
 	input	[7:0]	device_rtc_rdata,
 	input			device_rtc_rdata_en,
 	input			device_rtc_ready,
@@ -81,6 +85,7 @@ module address_decode (
 	output			memory_mapper_cs,
 	output			dos_mapper_cs,
 	output			ssram_cs,
+	output			panasonic_cs,
 	output			rtc_cs,
 	output			ssg_cs,
 	output			kanji_rom_cs,
@@ -92,12 +97,15 @@ module address_decode (
 	output	[1:0]	access_primary_slot,
 	output	[1:0]	access_secondary_slot3,
 	output			slot3_0_selected,
+	output			slot3_3_selected,
 	output			secondary_cs,
 	output			ssram_active,
 	output	[7:0]	device_rdata,
 	output			device_rdata_en,
 	output			device_ready
 );
+	wire			w_slot3_3_memory;
+
 	assign access_primary_slot	=	(device_address[15:14] == 2'd0) ? primary_slot[1:0] :
 									(device_address[15:14] == 2'd1) ? primary_slot[3:2] :
 									(device_address[15:14] == 2'd2) ? primary_slot[5:4] : primary_slot[7:6];
@@ -106,6 +114,7 @@ module address_decode (
 									(device_address[15:14] == 2'd2) ? secondary_slot3[5:4] : secondary_slot3[7:6];
 
 	assign slot3_0_selected		= (access_primary_slot == 2'd3) && (access_secondary_slot3 == 2'd0);
+	assign slot3_3_selected		= (access_primary_slot == 2'd3) && (access_secondary_slot3 == 2'd3);
 
 	assign secondary_cs			= ~device_io && (device_address == 16'hFFFF) &&
 								  ((primary_slot[7:6] == 2'd0) || (primary_slot[7:6] == 2'd3));
@@ -115,6 +124,7 @@ module address_decode (
 								device_dos_mapper_rdata_en	? device_dos_mapper_rdata	:
 								device_secondary_rdata_en		? device_secondary_rdata	:
 								device_ssram_rdata_en			? device_ssram_rdata		:
+								device_panasonic_rdata_en		? device_panasonic_rdata	:
 								device_rtc_rdata_en				? device_rtc_rdata			:
 								device_ssg_rdata_en				? device_ssg_rdata			:
 								device_kanji_rom_rdata_en	? device_kanji_rom_rdata	:
@@ -126,6 +136,7 @@ module address_decode (
 								device_mapper_rdata_en |
 								device_dos_mapper_rdata_en |
 								device_ssram_rdata_en |
+								device_panasonic_rdata_en |
 								device_secondary_rdata_en |
 								device_rtc_rdata_en	| 
 								device_ssg_rdata_en	| 
@@ -140,6 +151,7 @@ module address_decode (
 							  dos_mapper_cs			? device_dos_mapper_ready	:
 							  secondary_cs			? device_secondary_ready	:
 							  ssram_active			? device_ssram_ready		:
+							  panasonic_cs			? device_panasonic_ready	:
 							  rtc_cs				? device_rtc_ready			:
 							  ssg_cs				? device_ssg_ready			:
 							  kanji_rom_cs			? device_kanji_rom_ready	:
@@ -150,8 +162,13 @@ module address_decode (
 
 	//	Memory access (page0: 0000h-3FFFh) -> BOOT ROM
 	assign bootrom_cs		= bootrom_en & ~device_io & ( device_address[15:14] == 2'd0 );
-	//	Memory access (page1-3: 4000h-FFFFh) -> Serial SRAM (via memory mapper)
-	assign ssram_cs			= slot3_0_selected & ~device_io & ( device_address != 16'hFFFF );
+	//	SLOT#3-0 memory access (0000h-FFFEh) -> Serial SRAM 000000h-3FFFFFh (via memory mapper)
+	//	SLOT#3-3 memory access (0000h-FFFEh) -> Serial SRAM 400000h-7FFFFFh (via panasonic mapper)
+	//	or the panasonic mapper registers
+	assign w_slot3_3_memory	= slot3_3_selected & ~device_io & ( device_address != 16'hFFFF );
+	assign ssram_cs			= (slot3_0_selected & ~device_io & ( device_address != 16'hFFFF )) |
+							  (w_slot3_3_memory & panasonic_ssram_sel);
+	assign panasonic_cs		= w_slot3_3_memory & ~panasonic_ssram_sel;
 	//	I/O A0h-A2h -> SSG
 	assign ssg_cs			= device_io & ( device_address[7:2] == 6'b101000 );
 	//	I/O D8h-DBh -> Kanji SerialROM

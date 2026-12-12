@@ -38,11 +38,12 @@
 //		7FF5h-7FF8h	R/W: SECTOR (32bit, little endian)
 //		7FF9h	R/W: DATA (512 byte buffer window)
 //		7FFAh	R: ERRCODE
-//		7FFBh	R: IFVER
+//		7FFBh	R: IFVER (03h: DRIVE=1 is the ROM disk in Serial SRAM 600000h-7FFFFFh)
 //		7F00h-7F3Fh	R/W: DATA (same as 7FF9h, for LDI/LDIR; bank 0,1,3 only)
 //
-//	The buffer belongs to MSX while BUSY=0 and to Pico while BUSY=1,
-//	so a single port RAM with an address multiplexer is enough.
+//	The buffer belongs to MSX while BUSY=0 and to Pico (or the ROM disk
+//	engine) while BUSY=1, so a single port RAM with an address multiplexer
+//	is enough.
 // -----------------------------------------------------------------------------
 
 module disk_if (
@@ -75,17 +76,31 @@ module disk_if (
 	input	[7:0]	disk_done_seq,
 	input	[7:0]	disk_done_result,
 	input			disk_media_set,
-	input	[7:0]	disk_media_value
+	input	[7:0]	disk_media_value,
+	//	ROM disk (DRIVE=1): Serial SRAM 600000h-7FFFFFh, 8 byte burst read
+	output			rom_busy,				//	a sector transfer is in progress
+	output			rom_req,				//	held until rom_done
+	output	[22:0]	rom_address,
+	input	[63:0]	rom_rdata,
+	input			rom_done
 );
-	localparam	[7:0]	IFVER		= 8'h02;
+	localparam	[7:0]	IFVER		= 8'h03;
 	localparam	[7:0]	CMD_RSTPTR	= 8'h00;
 	localparam	[7:0]	CMD_READ	= 8'h01;
 	localparam	[7:0]	CMD_WRITE	= 8'h02;
 	localparam	[7:0]	CMD_CLRCHG	= 8'h10;
 	localparam	[7:0]	CMD_ABORT	= 8'h80;
+	localparam	[7:0]	ROM_DRIVE	= 8'h01;
+	localparam	[6:0]	ERR_WRITE_PROTECT = 7'd0;
 	localparam	[6:0]	ERR_NOT_READY = 7'd2;
+	localparam	[6:0]	ERR_RECORD_NOT_FOUND = 7'd8;
 
 	reg				ff_busy;
+	reg				ff_rom_busy;
+	reg				ff_rom_req;
+	reg				ff_rom_fill;
+	reg		[8:0]	ff_rom_index;
+	reg		[63:0]	ff_rom_data;
 	reg				ff_error;
 	reg				ff_changed;
 	reg				ff_ready;
@@ -118,26 +133,34 @@ module disk_if (
 	wire			w_buf_we;
 	wire	[7:0]	w_buf_wdata;
 	wire	[7:0]	w_status;
+	wire			w_busy;
+	wire			w_rom_cmd;
 
+	assign w_busy			= ff_busy || ff_rom_busy;
 	assign w_access			= bus_cs && bus_valid;
 	assign w_read			= w_access && !bus_write;
 	assign w_write			= w_access && bus_write;
 	assign w_reg_write		= w_write && !bus_window;
 	assign w_data_sel		= bus_window || (bus_address == 4'h9);
 	assign w_cmd_write		= w_reg_write && (bus_address == 4'h2);
-	assign w_data_read		= w_read && w_data_sel && !ff_busy;
-	assign w_data_write		= w_write && w_data_sel && !ff_busy;
+	assign w_data_read		= w_read && w_data_sel && !w_busy;
+	assign w_data_write		= w_write && w_data_sel && !w_busy;
 	assign w_done_accept	= disk_done && ff_busy && (disk_done_seq == ff_seq);
 	assign w_spi_buf_write	= disk_buf_write && ff_busy && (disk_buf_seq == ff_seq);
+	assign w_rom_cmd		= (ff_drive == ROM_DRIVE);
 
-	assign w_status			= { ff_busy, ff_error, ff_changed, ff_ready, ff_wprot, 3'd0 };
+	assign w_status			= { w_busy, ff_error, ff_changed, ff_ready, ff_wprot, 3'd0 };
 
 	// ---------------------------------------------------------
 	//	512 byte buffer
+	//	owner: ROM disk engine (ff_rom_busy) / Pico (ff_busy) / MSX
 	// ---------------------------------------------------------
-	assign w_buf_address	= ff_busy ? disk_buf_address : ff_ptr;
-	assign w_buf_we			= ff_busy ? w_spi_buf_write : w_data_write;
-	assign w_buf_wdata		= ff_busy ? disk_buf_wdata : bus_wdata;
+	assign w_buf_address	= ff_rom_busy ? ff_rom_index :
+							  ff_busy     ? disk_buf_address : ff_ptr;
+	assign w_buf_we			= ff_rom_busy ? ff_rom_fill :
+							  ff_busy     ? w_spi_buf_write : w_data_write;
+	assign w_buf_wdata		= ff_rom_busy ? ff_rom_data[7:0] :
+							  ff_busy     ? disk_buf_wdata : bus_wdata;
 
 	always @( posedge clk ) begin
 		if( w_buf_we ) begin
@@ -169,7 +192,7 @@ module disk_if (
 		if( !sys_reset_n ) begin
 			ff_seq <= 8'd0;
 		end
-		else if( reset_n && !ff_busy && w_cmd_write && ((bus_wdata == CMD_READ) || (bus_wdata == CMD_WRITE)) ) begin
+		else if( reset_n && !w_busy && !w_rom_cmd && w_cmd_write && ((bus_wdata == CMD_READ) || (bus_wdata == CMD_WRITE)) ) begin
 			ff_seq <= ff_seq + 8'd1;
 		end
 	end
@@ -178,10 +201,17 @@ module disk_if (
 	//	Command / status
 	//	Pico completion has priority over an MSX ABORT in the same cycle,
 	//	so that the accept byte returned by ip_spi is always true.
+	//	DRIVE=1 is the ROM disk: READ is served from Serial SRAM by this
+	//	module without Pico (ABORT is ignored, it finishes in a few us).
 	// ---------------------------------------------------------
 	always @( posedge clk ) begin
 		if( !reset_n ) begin
 			ff_busy		<= 1'b0;
+			ff_rom_busy	<= 1'b0;
+			ff_rom_req	<= 1'b0;
+			ff_rom_fill	<= 1'b0;
+			ff_rom_index	<= 9'd0;
+			ff_rom_data	<= 64'd0;
 			ff_error	<= 1'b0;
 			ff_errcode	<= 7'd0;
 			ff_cmd		<= 8'd0;
@@ -201,18 +231,61 @@ module disk_if (
 				ff_ptr		<= 9'd0;
 			end
 		end
+		else if( ff_rom_busy ) begin
+			if( ff_rom_req ) begin
+				if( rom_done ) begin
+					ff_rom_req	<= 1'b0;
+					ff_rom_fill	<= 1'b1;
+					ff_rom_data	<= rom_rdata;
+				end
+			end
+			else if( ff_rom_fill ) begin
+				ff_rom_data		<= { 8'd0, ff_rom_data[63:8] };
+				ff_rom_index	<= ff_rom_index + 9'd1;
+				if( ff_rom_index[2:0] == 3'd7 ) begin
+					ff_rom_fill	<= 1'b0;
+					if( ff_rom_index == 9'd511 ) begin
+						ff_rom_busy	<= 1'b0;
+						ff_ptr		<= 9'd0;
+					end
+					else begin
+						ff_rom_req	<= 1'b1;
+					end
+				end
+			end
+		end
 		else if( w_cmd_write ) begin
 			ff_ptr <= 9'd0;
 			if( (bus_wdata == CMD_READ) || (bus_wdata == CMD_WRITE) ) begin
-				ff_busy		<= 1'b1;
-				ff_error	<= 1'b0;
 				ff_cmd		<= bus_wdata;
+				if( !w_rom_cmd ) begin
+					ff_busy		<= 1'b1;
+					ff_error	<= 1'b0;
+				end
+				else if( bus_wdata == CMD_WRITE ) begin
+					ff_error	<= 1'b1;
+					ff_errcode	<= ERR_WRITE_PROTECT;
+				end
+				else if( ff_sector[31:12] != 20'd0 ) begin
+					ff_error	<= 1'b1;
+					ff_errcode	<= ERR_RECORD_NOT_FOUND;
+				end
+				else begin
+					ff_rom_busy		<= 1'b1;
+					ff_rom_req		<= 1'b1;
+					ff_rom_index	<= 9'd0;
+					ff_error		<= 1'b0;
+				end
 			end
 		end
 		else if( w_data_read || w_data_write ) begin
 			ff_ptr <= ff_ptr + 9'd1;
 		end
 	end
+
+	assign rom_busy			= ff_rom_busy;
+	assign rom_req			= ff_rom_req;
+	assign rom_address		= { 2'b11, ff_sector[11:0], ff_rom_index[8:3], 3'd0 };
 
 	// ---------------------------------------------------------
 	//	Disk change flag
@@ -224,7 +297,7 @@ module disk_if (
 		else if( disk_media_set && disk_media_value[7] ) begin
 			ff_changed <= 1'b1;
 		end
-		else if( !ff_busy && w_cmd_write && (bus_wdata == CMD_CLRCHG) ) begin
+		else if( !w_busy && w_cmd_write && (bus_wdata == CMD_CLRCHG) ) begin
 			ff_changed <= 1'b0;
 		end
 	end
@@ -238,7 +311,7 @@ module disk_if (
 			ff_media	<= 8'd0;
 			ff_sector	<= 32'd0;
 		end
-		else if( w_reg_write && !ff_busy ) begin
+		else if( w_reg_write && !w_busy ) begin
 			case( bus_address )
 			4'h3:		ff_drive			<= bus_wdata;
 			4'h4:		ff_media			<= bus_wdata;

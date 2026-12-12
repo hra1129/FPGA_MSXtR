@@ -1,5 +1,5 @@
 # vsim -c -t 1ps -l log_.txt tb -do "run -all; quit -f" 
-# Start time: 20:57:37 on Nov 29,2026
+# Start time: 06:49:14 on Dec 12,2026
 # Loading sv_std.std
 # Loading work.tb
 # Loading work.fpga_msxtr_cpu_stack2
@@ -34,7 +34,9 @@
 # Loading work.ip_kanji_rom
 # Loading work.ppi
 # Loading work.memory_mapper
+# Loading work.panasonic_mapper
 # Loading work.r800_cache
+# Loading work.ssram_copy_writer
 # Loading work.ssram
 # Loading work.rtc
 # Loading work.pause_led
@@ -42,18 +44,274 @@
 # Loading work.dummy_ssg
 # Loading work.ssram_test_model
 # Loading work.r800_cache_ram
-# ** Warning: (vsim-2685) [TFMPC] - Too few port connections for 'u_controller_spi'.  Expected 75, found 74.
-#    Time: 0 ps  Iteration: 0  Instance: /tb/u_dut/u_controller_spi File: ../FPGA_MSXtR_CPU_Stack2.v Line: 649
-# ** Warning: (vsim-3722) ../FPGA_MSXtR_CPU_Stack2.v(649): [TFMPC] - Missing connection for port 'vdp_log_read_a'.
+# ** Warning: (vsim-2685) [TFMPC] - Too few port connections for 'u_controller_spi'.  Expected 76, found 75.
+#    Time: 0 ps  Iteration: 0  Instance: /tb/u_dut/u_controller_spi File: ../FPGA_MSXtR_CPU_Stack2.v Line: 685
+# ** Warning: (vsim-3722) ../FPGA_MSXtR_CPU_Stack2.v(685): [TFMPC] - Missing connection for port 'vdp_log_read_a'.
 # ** Warning: (vsim-2685) [TFMPC] - Too few port connections for 'u_z80'.  Expected 27, found 26.
-#    Time: 0 ps  Iteration: 0  Instance: /tb/u_dut/u_z80 File: ../FPGA_MSXtR_CPU_Stack2.v Line: 767
-# ** Warning: (vsim-3722) ../FPGA_MSXtR_CPU_Stack2.v(767): [TFMPC] - Missing connection for port 'debug_sp'.
+#    Time: 0 ps  Iteration: 0  Instance: /tb/u_dut/u_z80 File: ../FPGA_MSXtR_CPU_Stack2.v Line: 804
+# ** Warning: (vsim-3722) ../FPGA_MSXtR_CPU_Stack2.v(804): [TFMPC] - Missing connection for port 'debug_sp'.
 # run -all
 # test_007: SLOT#1 = physical cartridge (ASCII8K)
 # [SRAM Model] EQIO command (0x38) received. Entering Quad I/O mode.
+# [SRAM Model] Write: addr=0x400000 data=0xff
+# [SRAM Model] Write: addr=0x400001 data=0xff
+# [SRAM Model] Write: addr=0x400002 data=0xff
+# [SRAM Model] Write: addr=0x400003 data=0xff
+# [SRAM Model] Write: addr=0x400004 data=0xff
+# [SRAM Model] Write: addr=0x400005 data=0xff
+# [SRAM Model] Write: addr=0x400006 data=0xff
+# [SRAM Model] Write: addr=0x400007 data=0xff
+# [SRAM Model] Write: addr=0x400008 data=0xff
+# [SRAM Model] Write: addr=0x400009 data=0xff
+# [SRAM Model] Write: addr=0x40000a data=0xff
+# [SRAM Model] Write: addr=0x40000b data=0xff
+# [SRAM Model] Write: addr=0x40000c data=0xff
+# [SRAM Model] Write: addr=0x40000d data=0xff
+# [SRAM Model] Write: addr=0x40000e data=0xff
+# [SRAM Model] Write: addr=0x40000f data=0xff
+# [SRAM Model] Write: addr=0x400010 data=0xff
+# [SRAM Model] Write: addr=0x400011 data=0xff
+# [SRAM Model] Write: addr=0x400012 data=0xff
+# [SRAM Model] Write: addr=0x400013 data=0xff
+# [SRAM Model] Write: addr=0x400014 data=0xff
+# [SRAM Model] Write: addr=0x400015 data=0xff
+# [SRAM Model] Write: addr=0x400016 data=0xff
+# [SRAM Model] Write: addr=0x400017 data=0xff
+# [SRAM Model] Write: addr=0x400018 data=0xff
+# [SRAM Model] Write: addr=0x400019 data=0xff
+# [SRAM Model] Write: addr=0x40001a data=0xff
+# [SRAM Model] Write: addr=0x40001b data=0xff
+# [SRAM Model] Write: addr=0x40001c data=0xff
+# [SRAM Model] Write: addr=0x40001d data=0xff
+# [SRAM Model] Write: addr=0x40001e data=0xff
+# [SRAM Model] Write: addr=0x40001f data=0xff
+# [SRAM Model] Write: addr=0x400020 data=0xff
+# [SRAM Model] Write: addr=0x400021 data=0xff
+# [SRAM Model] Write: addr=0x400022 data=0xff
+# [SRAM Model] Write: addr=0x400023 data=0xff
+# [SRAM Model] Write: addr=0x400024 data=0xff
+# [SRAM Model] Write: addr=0x400025 data=0xff
+# [SRAM Model] Write: addr=0x400026 data=0xff
+# [SRAM Model] Write: addr=0x400027 data=0xff
+# [SRAM Model] Write: addr=0x400028 data=0xff
+# [SRAM Model] Write: addr=0x400029 data=0xff
+# [SRAM Model] Write: addr=0x40002a data=0xff
+# [SRAM Model] Write: addr=0x40002b data=0xff
+# [SRAM Model] Write: addr=0x40002c data=0xff
+# [SRAM Model] Write: addr=0x40002d data=0xff
+# [SRAM Model] Write: addr=0x40002e data=0xff
+# [SRAM Model] Write: addr=0x40002f data=0xff
+# [SRAM Model] Write: addr=0x400030 data=0xff
+# [SRAM Model] Write: addr=0x400031 data=0xff
+# [SRAM Model] Write: addr=0x400032 data=0xff
+# [SRAM Model] Write: addr=0x400033 data=0xff
+# [SRAM Model] Write: addr=0x400034 data=0xff
+# [SRAM Model] Write: addr=0x400035 data=0xff
+# [SRAM Model] Write: addr=0x400036 data=0xff
+# [SRAM Model] Write: addr=0x400037 data=0xff
+# [SRAM Model] Write: addr=0x400038 data=0xff
+# [SRAM Model] Write: addr=0x400039 data=0xff
+# [SRAM Model] Write: addr=0x40003a data=0xff
+# [SRAM Model] Write: addr=0x40003b data=0xff
+# [SRAM Model] Write: addr=0x40003c data=0xff
+# [SRAM Model] Write: addr=0x40003d data=0xff
+# [SRAM Model] Write: addr=0x40003e data=0xff
+# [SRAM Model] Write: addr=0x40003f data=0xff
+# [SRAM Model] Write: addr=0x400040 data=0xff
+# [SRAM Model] Write: addr=0x400041 data=0xff
+# [SRAM Model] Write: addr=0x400042 data=0xff
+# [SRAM Model] Write: addr=0x400043 data=0xff
+# [SRAM Model] Write: addr=0x400044 data=0xff
+# [SRAM Model] Write: addr=0x400045 data=0xff
+# [SRAM Model] Write: addr=0x400046 data=0xff
+# [SRAM Model] Write: addr=0x400047 data=0xff
+# [SRAM Model] Write: addr=0x400048 data=0xff
+# [SRAM Model] Write: addr=0x400049 data=0xff
+# [SRAM Model] Write: addr=0x40004a data=0xff
+# [SRAM Model] Write: addr=0x40004b data=0xff
+# [SRAM Model] Write: addr=0x40004c data=0xff
+# [SRAM Model] Write: addr=0x40004d data=0xff
+# [SRAM Model] Write: addr=0x40004e data=0xff
+# [SRAM Model] Write: addr=0x40004f data=0xff
+# [SRAM Model] Write: addr=0x400050 data=0xff
+# [SRAM Model] Write: addr=0x400051 data=0xff
+# [SRAM Model] Write: addr=0x400052 data=0xff
+# [SRAM Model] Write: addr=0x400053 data=0xff
+# [SRAM Model] Write: addr=0x400054 data=0xff
+# [SRAM Model] Write: addr=0x400055 data=0xff
+# [SRAM Model] Write: addr=0x400056 data=0xff
+# [SRAM Model] Write: addr=0x400057 data=0xff
+# [SRAM Model] Write: addr=0x400058 data=0xff
+# [SRAM Model] Write: addr=0x400059 data=0xff
+# [SRAM Model] Write: addr=0x40005a data=0xff
+# [SRAM Model] Write: addr=0x40005b data=0xff
+# [SRAM Model] Write: addr=0x40005c data=0xff
+# [SRAM Model] Write: addr=0x40005d data=0xff
+# [SRAM Model] Write: addr=0x40005e data=0xff
+# [SRAM Model] Write: addr=0x40005f data=0xff
+# [SRAM Model] Write: addr=0x400060 data=0xff
+# [SRAM Model] Write: addr=0x400061 data=0xff
+# [SRAM Model] Write: addr=0x400062 data=0xff
+# [SRAM Model] Write: addr=0x400063 data=0xff
+# [SRAM Model] Write: addr=0x400064 data=0xff
+# [SRAM Model] Write: addr=0x400065 data=0xff
+# [SRAM Model] Write: addr=0x400066 data=0xff
+# [SRAM Model] Write: addr=0x400067 data=0xff
+# [SRAM Model] Write: addr=0x400068 data=0xff
+# [SRAM Model] Write: addr=0x400069 data=0xff
+# [SRAM Model] Write: addr=0x40006a data=0xff
+# [SRAM Model] Write: addr=0x40006b data=0xff
+# [SRAM Model] Write: addr=0x40006c data=0xff
+# [SRAM Model] Write: addr=0x40006d data=0xff
+# [SRAM Model] Write: addr=0x40006e data=0xff
+# [SRAM Model] Write: addr=0x40006f data=0xff
+# [SRAM Model] Write: addr=0x400070 data=0xff
+# [SRAM Model] Write: addr=0x400071 data=0xff
+# [SRAM Model] Write: addr=0x400072 data=0xff
+# [SRAM Model] Write: addr=0x400073 data=0xff
+# [SRAM Model] Write: addr=0x400074 data=0xff
+# [SRAM Model] Write: addr=0x400075 data=0xff
+# [SRAM Model] Write: addr=0x400076 data=0xff
+# [SRAM Model] Write: addr=0x400077 data=0xff
+# [SRAM Model] Write: addr=0x400078 data=0xff
+# [SRAM Model] Write: addr=0x400079 data=0xff
+# [SRAM Model] Write: addr=0x40007a data=0xff
+# [SRAM Model] Write: addr=0x40007b data=0xff
+# [SRAM Model] Write: addr=0x40007c data=0xff
+# [SRAM Model] Write: addr=0x40007d data=0xff
+# [SRAM Model] Write: addr=0x40007e data=0xff
+# [SRAM Model] Write: addr=0x40007f data=0xff
+# [SRAM Model] Write: addr=0x400080 data=0xff
+# [SRAM Model] Write: addr=0x400081 data=0xff
+# [SRAM Model] Write: addr=0x400082 data=0xff
+# [SRAM Model] Write: addr=0x400083 data=0xff
+# [SRAM Model] Write: addr=0x400084 data=0xff
+# [SRAM Model] Write: addr=0x400085 data=0xff
+# [SRAM Model] Write: addr=0x400086 data=0xff
+# [SRAM Model] Write: addr=0x400087 data=0xff
+# [SRAM Model] Write: addr=0x400088 data=0xff
+# [SRAM Model] Write: addr=0x400089 data=0xff
+# [SRAM Model] Write: addr=0x40008a data=0xff
+# [SRAM Model] Write: addr=0x40008b data=0xff
+# [SRAM Model] Write: addr=0x40008c data=0xff
+# [SRAM Model] Write: addr=0x40008d data=0xff
+# [SRAM Model] Write: addr=0x40008e data=0xff
+# [SRAM Model] Write: addr=0x40008f data=0xff
+# [SRAM Model] Write: addr=0x400090 data=0xff
+# [SRAM Model] Write: addr=0x400091 data=0xff
+# [SRAM Model] Write: addr=0x400092 data=0xff
+# [SRAM Model] Write: addr=0x400093 data=0xff
+# [SRAM Model] Write: addr=0x400094 data=0xff
+# [SRAM Model] Write: addr=0x400095 data=0xff
+# [SRAM Model] Write: addr=0x400096 data=0xff
+# [SRAM Model] Write: addr=0x400097 data=0xff
+# [SRAM Model] Write: addr=0x400098 data=0xff
+# [SRAM Model] Write: addr=0x400099 data=0xff
+# [SRAM Model] Write: addr=0x40009a data=0xff
+# [SRAM Model] Write: addr=0x40009b data=0xff
+# [SRAM Model] Write: addr=0x40009c data=0xff
+# [SRAM Model] Write: addr=0x40009d data=0xff
+# [SRAM Model] Write: addr=0x40009e data=0xff
+# [SRAM Model] Write: addr=0x40009f data=0xff
+# [SRAM Model] Write: addr=0x4000a0 data=0xff
+# [SRAM Model] Write: addr=0x4000a1 data=0xff
+# [SRAM Model] Write: addr=0x4000a2 data=0xff
+# [SRAM Model] Write: addr=0x4000a3 data=0xff
+# [SRAM Model] Write: addr=0x4000a4 data=0xff
+# [SRAM Model] Write: addr=0x4000a5 data=0xff
+# [SRAM Model] Write: addr=0x4000a6 data=0xff
+# [SRAM Model] Write: addr=0x4000a7 data=0xff
+# [SRAM Model] Write: addr=0x4000a8 data=0xff
+# [SRAM Model] Write: addr=0x4000a9 data=0xff
+# [SRAM Model] Write: addr=0x4000aa data=0xff
+# [SRAM Model] Write: addr=0x4000ab data=0xff
+# [SRAM Model] Write: addr=0x4000ac data=0xff
+# [SRAM Model] Write: addr=0x4000ad data=0xff
+# [SRAM Model] Write: addr=0x4000ae data=0xff
+# [SRAM Model] Write: addr=0x4000af data=0xff
+# [SRAM Model] Write: addr=0x4000b0 data=0xff
+# [SRAM Model] Write: addr=0x4000b1 data=0xff
+# [SRAM Model] Write: addr=0x4000b2 data=0xff
+# [SRAM Model] Write: addr=0x4000b3 data=0xff
+# [SRAM Model] Write: addr=0x4000b4 data=0xff
+# [SRAM Model] Write: addr=0x4000b5 data=0xff
+# [SRAM Model] Write: addr=0x4000b6 data=0xff
+# [SRAM Model] Write: addr=0x4000b7 data=0xff
+# [SRAM Model] Write: addr=0x4000b8 data=0xff
+# [SRAM Model] Write: addr=0x4000b9 data=0xff
+# [SRAM Model] Write: addr=0x4000ba data=0xff
+# [SRAM Model] Write: addr=0x4000bb data=0xff
+# [SRAM Model] Write: addr=0x4000bc data=0xff
+# [SRAM Model] Write: addr=0x4000bd data=0xff
+# [SRAM Model] Write: addr=0x4000be data=0xff
+# [SRAM Model] Write: addr=0x4000bf data=0xff
+# [SRAM Model] Write: addr=0x4000c0 data=0xff
+# [SRAM Model] Write: addr=0x4000c1 data=0xff
+# [SRAM Model] Write: addr=0x4000c2 data=0xff
+# [SRAM Model] Write: addr=0x4000c3 data=0xff
+# [SRAM Model] Write: addr=0x4000c4 data=0xff
+# [SRAM Model] Write: addr=0x4000c5 data=0xff
+# [SRAM Model] Write: addr=0x4000c6 data=0xff
+# [SRAM Model] Write: addr=0x4000c7 data=0xff
+# [SRAM Model] Write: addr=0x4000c8 data=0xff
+# [SRAM Model] Write: addr=0x4000c9 data=0xff
+# [SRAM Model] Write: addr=0x4000ca data=0xff
+# [SRAM Model] Write: addr=0x4000cb data=0xff
+# [SRAM Model] Write: addr=0x4000cc data=0xff
+# [SRAM Model] Write: addr=0x4000cd data=0xff
+# [SRAM Model] Write: addr=0x4000ce data=0xff
+# [SRAM Model] Write: addr=0x4000cf data=0xff
+# [SRAM Model] Write: addr=0x4000d0 data=0xff
+# [SRAM Model] Write: addr=0x4000d1 data=0xff
+# [SRAM Model] Write: addr=0x4000d2 data=0xff
+# [SRAM Model] Write: addr=0x4000d3 data=0xff
+# [SRAM Model] Write: addr=0x4000d4 data=0xff
+# [SRAM Model] Write: addr=0x4000d5 data=0xff
+# [SRAM Model] Write: addr=0x4000d6 data=0xff
+# [SRAM Model] Write: addr=0x4000d7 data=0xff
+# [SRAM Model] Write: addr=0x4000d8 data=0xff
+# [SRAM Model] Write: addr=0x4000d9 data=0xff
+# [SRAM Model] Write: addr=0x4000da data=0xff
+# [SRAM Model] Write: addr=0x4000db data=0xff
+# [SRAM Model] Write: addr=0x4000dc data=0xff
+# [SRAM Model] Write: addr=0x4000dd data=0xff
+# [SRAM Model] Write: addr=0x4000de data=0xff
+# [SRAM Model] Write: addr=0x4000df data=0xff
+# [SRAM Model] Write: addr=0x4000e0 data=0xff
+# [SRAM Model] Write: addr=0x4000e1 data=0xff
+# [SRAM Model] Write: addr=0x4000e2 data=0xff
+# [SRAM Model] Write: addr=0x4000e3 data=0xff
+# [SRAM Model] Write: addr=0x4000e4 data=0xff
+# [SRAM Model] Write: addr=0x4000e5 data=0xff
+# [SRAM Model] Write: addr=0x4000e6 data=0xff
+# [SRAM Model] Write: addr=0x4000e7 data=0xff
+# [SRAM Model] Write: addr=0x4000e8 data=0xff
+# [SRAM Model] Write: addr=0x4000e9 data=0xff
+# [SRAM Model] Write: addr=0x4000ea data=0xff
+# [SRAM Model] Write: addr=0x4000eb data=0xff
+# [SRAM Model] Write: addr=0x4000ec data=0xff
+# [SRAM Model] Write: addr=0x4000ed data=0xff
+# [SRAM Model] Write: addr=0x4000ee data=0xff
+# [SRAM Model] Write: addr=0x4000ef data=0xff
+# [SRAM Model] Write: addr=0x4000f0 data=0xff
+# [SRAM Model] Write: addr=0x4000f1 data=0xff
+# [SRAM Model] Write: addr=0x4000f2 data=0xff
+# [SRAM Model] Write: addr=0x4000f3 data=0xff
+# [SRAM Model] Write: addr=0x4000f4 data=0xff
+# [SRAM Model] Write: addr=0x4000f5 data=0xff
+# [SRAM Model] Write: addr=0x4000f6 data=0xff
+# [SRAM Model] Write: addr=0x4000f7 data=0xff
+# [SRAM Model] Write: addr=0x4000f8 data=0xff
+# [SRAM Model] Write: addr=0x4000f9 data=0xff
+# [SRAM Model] Write: addr=0x4000fa data=0xff
+# [SRAM Model] Write: addr=0x4000fb data=0xff
+# [SRAM Model] Write: addr=0x4000fc data=0xff
+# [SRAM Model] Write: addr=0x4000fd data=0xff
+# [SRAM Model] Write: addr=0x4000fe data=0xff
+# [SRAM Model] Write: addr=0x4000ff data=0xff
 # [SRAM Model] Write: addr=0x003cb1 data=0x00
-# [F3] 01 cpu_sel=0 Z80_PC=001a R800_PC=0000 at 721971000
-# [CPU_SEL] 0 -> 1 Z80_PC=0022 R800_PC=0000 F3=01 at 733983000
+# [F3] 01 cpu_sel=0 Z80_PC=001a R800_PC=0000 at 843493000
+# [CPU_SEL] 0 -> 1 Z80_PC=0022 R800_PC=0000 F3=01 at 855505000
 # [SRAM Model] Write: addr=0x002fff data=0x00
 # [SRAM Model] Write: addr=0x002ffe data=0x2d
 # [SRAM Model] Write: addr=0x002ffd data=0x00
@@ -85,9 +343,9 @@
 # [SRAM Model] Write: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003cb8 data=0x00
 # [SRAM Model] Write: addr=0x003cb1 data=0x02
-# [CPU_SEL] 1 -> 0 Z80_PC=0022 R800_PC=04b9 F3=01 at 783034000
-# [F3] 02 cpu_sel=0 Z80_PC=0026 R800_PC=04b9 at 787900000
-# [F3] 10 cpu_sel=0 Z80_PC=4014 R800_PC=04b9 at 796560000
+# [CPU_SEL] 1 -> 0 Z80_PC=0022 R800_PC=04b9 F3=01 at 904556000
+# [F3] 02 cpu_sel=0 Z80_PC=0026 R800_PC=04b9 at 909422000
+# [F3] 10 cpu_sel=0 Z80_PC=4014 R800_PC=04b9 at 918082000
 # [SRAM Model] Write: addr=0x000000 data=0x03
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x23
@@ -121,14 +379,14 @@
 # [SRAM Model] Write: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003cb2 data=0x00
 # [SRAM Model] Write: addr=0x003cb1 data=0x80
-# [CPU_SEL] 0 -> 1 Z80_PC=04b7 R800_PC=04b9 F3=10 at 955516000
+# [CPU_SEL] 0 -> 1 Z80_PC=04b7 R800_PC=04b9 F3=10 at 1077038000
 # [SRAM Model] Read complete: addr=0x004000 data=0x00
 # [SRAM Model] Read complete: addr=0x002ff0 data=0x00
 # [SRAM Model] Read complete: addr=0x002ff8 data=0x00
 # [SRAM Model] Read complete: addr=0x003000 data=0x00
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x27
-# [F3] 20 cpu_sel=1 Z80_PC=04b7 R800_PC=402e at 989016000
+# [F3] 20 cpu_sel=1 Z80_PC=04b7 R800_PC=402e at 1110537000
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x31
 # [SRAM Model] Write: addr=0x002ffd data=0x40
@@ -751,7 +1009,7 @@
 # [SRAM Model] Write: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003cb8 data=0x00
 # [SRAM Model] Write: addr=0x003cb1 data=0x02
-# [CPU_SEL] 1 -> 0 Z80_PC=04b7 R800_PC=04b9 F3=20 at 8377622000
+# [CPU_SEL] 1 -> 0 Z80_PC=04b7 R800_PC=04b9 F3=20 at 8499144000
 # [SRAM Model] Read complete: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003fff data=0x00
 # [SRAM Model] Read complete: addr=0x002fe9 data=0x00
@@ -782,7 +1040,7 @@
 # [SRAM Model] Write: addr=0x002ffe data=0x3a
 # [SRAM Model] Read complete: addr=0x002fff data=0x40
 # [SRAM Model] Read complete: addr=0x003000 data=0x00
-# [F3] 30 cpu_sel=0 Z80_PC=4041 R800_PC=04b9 at 8468065000
+# [F3] 30 cpu_sel=0 Z80_PC=4041 R800_PC=04b9 at 8589587000
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x44
 # [SRAM Model] Write: addr=0x002ffd data=0x40
@@ -1693,14 +1951,14 @@
 # [SRAM Model] Write: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003cb2 data=0x00
 # [SRAM Model] Write: addr=0x003cb1 data=0x80
-# [CPU_SEL] 0 -> 1 Z80_PC=04b7 R800_PC=04b9 F3=30 at 21668663000
+# [CPU_SEL] 0 -> 1 Z80_PC=04b7 R800_PC=04b9 F3=30 at 21790185000
 # [SRAM Model] Read complete: addr=0x004000 data=0x00
 # [SRAM Model] Read complete: addr=0x002ff0 data=0x00
 # [SRAM Model] Read complete: addr=0x002ff8 data=0x05
 # [SRAM Model] Read complete: addr=0x003000 data=0x00
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x27
-# [F3] 20 cpu_sel=1 Z80_PC=04b7 R800_PC=402e at 21702163000
+# [F3] 20 cpu_sel=1 Z80_PC=04b7 R800_PC=402e at 21823685000
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x31
 # [SRAM Model] Write: addr=0x002ffd data=0x40
@@ -2323,7 +2581,7 @@
 # [SRAM Model] Write: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003cb8 data=0x00
 # [SRAM Model] Write: addr=0x003cb1 data=0x02
-# [CPU_SEL] 1 -> 0 Z80_PC=04b7 R800_PC=04b9 F3=20 at 29091328000
+# [CPU_SEL] 1 -> 0 Z80_PC=04b7 R800_PC=04b9 F3=20 at 29212850000
 # [SRAM Model] Read complete: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003fff data=0x00
 # [SRAM Model] Read complete: addr=0x002fe9 data=0x00
@@ -2354,7 +2612,7 @@
 # [SRAM Model] Write: addr=0x002ffe data=0x3a
 # [SRAM Model] Read complete: addr=0x002fff data=0x40
 # [SRAM Model] Read complete: addr=0x003000 data=0x00
-# [F3] 30 cpu_sel=0 Z80_PC=4041 R800_PC=04b9 at 29181771000
+# [F3] 30 cpu_sel=0 Z80_PC=4041 R800_PC=04b9 at 29303293000
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x44
 # [SRAM Model] Write: addr=0x002ffd data=0x40
@@ -3265,14 +3523,14 @@
 # [SRAM Model] Write: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003cb2 data=0x00
 # [SRAM Model] Write: addr=0x003cb1 data=0x80
-# [CPU_SEL] 0 -> 1 Z80_PC=04b7 R800_PC=04b9 F3=30 at 42382369000
+# [CPU_SEL] 0 -> 1 Z80_PC=04b7 R800_PC=04b9 F3=30 at 42503891000
 # [SRAM Model] Read complete: addr=0x004000 data=0x00
 # [SRAM Model] Read complete: addr=0x002ff0 data=0x00
 # [SRAM Model] Read complete: addr=0x002ff8 data=0x05
 # [SRAM Model] Read complete: addr=0x003000 data=0x00
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x27
-# [F3] 20 cpu_sel=1 Z80_PC=04b7 R800_PC=402e at 42415869000
+# [F3] 20 cpu_sel=1 Z80_PC=04b7 R800_PC=402e at 42537391000
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x31
 # [SRAM Model] Write: addr=0x002ffd data=0x40
@@ -3895,7 +4153,7 @@
 # [SRAM Model] Write: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003cb8 data=0x00
 # [SRAM Model] Write: addr=0x003cb1 data=0x02
-# [CPU_SEL] 1 -> 0 Z80_PC=04b7 R800_PC=04b9 F3=20 at 49805593000
+# [CPU_SEL] 1 -> 0 Z80_PC=04b7 R800_PC=04b9 F3=20 at 49927114000
 # [SRAM Model] Read complete: addr=0x003ffe data=0xef
 # [SRAM Model] Read complete: addr=0x003fff data=0x00
 # [SRAM Model] Read complete: addr=0x002fe9 data=0x00
@@ -3926,7 +4184,7 @@
 # [SRAM Model] Write: addr=0x002ffe data=0x3a
 # [SRAM Model] Read complete: addr=0x002fff data=0x40
 # [SRAM Model] Read complete: addr=0x003000 data=0x00
-# [F3] 30 cpu_sel=0 Z80_PC=4041 R800_PC=04b9 at 49896036000
+# [F3] 30 cpu_sel=0 Z80_PC=4041 R800_PC=04b9 at 50017557000
 # [SRAM Model] Write: addr=0x002fff data=0x40
 # [SRAM Model] Write: addr=0x002ffe data=0x44
 # [SRAM Model] Write: addr=0x002ffd data=0x40
@@ -4805,9 +5063,9 @@
 # [SRAM Model] Read complete: addr=0x003000 data=0x00
 # [SRAM Model] Read complete: addr=0x000001 data=0x00
 # [SRAM Model] Write: addr=0x000000 data=0x00
-# [F3] a5 cpu_sel=0 Z80_PC=404e R800_PC=04b9 at 62954160000
+# [F3] a5 cpu_sel=0 Z80_PC=404e R800_PC=04b9 at 63075682000
 # RESULT: OK switches=8
 # ** Note: $finish    : tb.sv(262)
-#    Time: 62954695560 ps  Iteration: 1  Instance: /tb
-# End time: 20:59:15 on Nov 29,2026, Elapsed time: 0:01:38
+#    Time: 63076217160 ps  Iteration: 1  Instance: /tb
+# End time: 06:52:22 on Dec 12,2026, Elapsed time: 0:03:08
 # Errors: 0, Warnings: 4

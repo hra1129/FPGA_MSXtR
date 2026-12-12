@@ -1,8 +1,11 @@
 """Assemble driver.asm and splice it into the DOS ROM.
 
-usage: python build_dos_rom.py [rom]
+usage: python build_dos_rom.py [--trace] [rom]
     rom: DOS ROM to update in place
          (default: ../bios/gt_diskrom_fat16_v25.rom)
+    --trace: debug build (DEBUG_TRACE=1): the DOS2 copy prints the
+         ROM disk (C:) DSKIO/DSKCHG/GETDPB calls on the screen.
+         Use it on a copy of the ROM, not on the release ROM.
 
 The driver regions (bank 0 = DOS2 copy, bank 3 = DOS1 copy) are
 completely replaced by the assembled binaries, so the result does
@@ -16,7 +19,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROM = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE.parent / "bios" / "gt_diskrom_fat16_v25.rom"
+ARGS = [a for a in sys.argv[1:] if a != "--trace"]
+TRACE = len(ARGS) != len(sys.argv) - 1
+ROM = Path(ARGS[0]) if ARGS else HERE.parent / "bios" / "gt_diskrom_fat16_v25.rom"
 A_END = 0x7FD0
 DATA_WINDOW = 0x7F00		# disk_if DATA window 7F00h-7F3Fh (banks 0, 1, 3)
 
@@ -53,6 +58,7 @@ VARIANTS = [
 def assemble(variant):
 	defines = dict(variant["defines"])
 	defines["A_END"] = A_END
+	defines["DEBUG_TRACE"] = 1 if TRACE and variant["defines"]["IS_DOS1"] == 0 else 0
 	# zma parses -D values as decimal
 	args = [str(HERE / "zma.exe")] + [f"-D{k}={v}" for k, v in defines.items()]
 	args += ["driver.asm", f"driver_{variant['name']}.bin"]

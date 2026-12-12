@@ -60,7 +60,8 @@ module s2026 (
 	output			z80_active,
 	output			r800_active,
 	output			processor_mode,
-	output	[1:0]	cpu_sel
+	output	[1:0]	cpu_sel,
+	input			internal_soft_switch	//	SSW2 (S1990 R#5 bit6, 1: ON)
 );
 	wire			w_cpu_change_req;
 	wire			w_cpu_change_target;
@@ -106,7 +107,8 @@ module s2026 (
 		.device_rdata_en	( bus_rdata_en			),
 		.cpu_change_req		( w_cpu_change_req		),
 		.cpu_change_target	( w_cpu_change_target	),
-		.processor_mode		( w_processor_mode		)
+		.processor_mode		( w_processor_mode		),
+		.internal_soft_switch	( internal_soft_switch	)
 	);
 
 	assign processor_mode	= w_processor_mode;

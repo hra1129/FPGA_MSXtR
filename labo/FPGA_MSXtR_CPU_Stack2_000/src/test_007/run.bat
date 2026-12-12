@@ -31,7 +31,10 @@ vlog -quiet ..\kanji_rom\ip_kanji_rom.v ..\memory_mapper\memory_mapper.v ..\msx_
 if errorlevel 1 exit /b 1
 vlog -quiet ..\s2026\s2026.v ..\s2026\s2026_cpu_select.v ..\s2026\s2026_register.v ..\secondary_slot\secondary_slot.v ..\spi\ip_spi.v ..\spi\spi.v ..\spi_rom\ip_spi_rom.v
 if errorlevel 1 exit /b 1
-vlog -quiet ..\ssram\ssram.v ..\system_flag\system_flag.v ..\slot_trace\slot_trace.v ..\vdp_logger\vdp_logger.v ..\FPGA_MSXtR_CPU_Stack2.v %VLOG_TB% tb.sv
+vlog -quiet ..\ssram\ssram.v ..\ssram\ssram_copy_writer.v ..\panasonic_mapper\panasonic_mapper.v ..\system_flag\system_flag.v ..\slot_trace\slot_trace.v ..\vdp_logger\vdp_logger.v
+if errorlevel 1 exit /b 1
+rem SLOT#3-3 boot copy is shortened to 256 bytes for the simulation
+vlog -quiet +define+SLOT33_COPY_SIZE=24'h000100 ..\FPGA_MSXtR_CPU_Stack2.v %VLOG_TB% tb.sv
 if errorlevel 1 exit /b 1
 set ARGS=
 if "%1"=="rom_mode" set ARGS=+rom_mode

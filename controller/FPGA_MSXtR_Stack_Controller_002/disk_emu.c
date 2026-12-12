@@ -37,6 +37,7 @@
 
 #define DISK_DIR				"/DSK/"
 #define DISK_BOOT_INI_PATH		"/DSK/BOOT.INI"
+#define CONFIG_INI_PATH			"/config.ini"
 #define DISK_PATH_MAX			256
 #define DISK_INI_MAX			2048			//	BOOT.INI / SET ファイルの読み込み上限
 #define DISK_MAX_IMAGE_SECTORS	2880			//	ERR テーブルの大きさ (2HD まで)
@@ -72,6 +73,9 @@ static char s_ini_buffer[ DISK_INI_MAX ];
 
 static uint8_t s_buffer[ FPGA_DISK_SECTOR_SIZE ];
 static int s_sent_media = -1;
+static uint32_t s_direct_retry_at;
+
+#define DISK_DIRECT_RETRY_INTERVAL_MS	1000u
 
 // ---------------------------------------------------------
 static uint16_t get_le16( const uint8_t *p ) {
@@ -218,6 +222,33 @@ static void boot_ini_handler( const char *key, char *value, void *context ) {
 	if( strcasecmp( key, "boot" ) == 0 ) {
 		snprintf( boot, DISK_PATH_MAX, "%s", value );
 	}
+}
+
+//	/config.ini: INTERNAL_SOFT=1 (ON) / 0 (OFF)
+static void config_ini_handler( const char *key, char *value, void *context ) {
+	bool *internal_soft = (bool *)context;
+
+	if( strcasecmp( key, "internal_soft" ) == 0 ) {
+		if( strcmp( value, "1" ) == 0 ) {
+			*internal_soft = true;
+		}
+		else if( strcmp( value, "0" ) == 0 ) {
+			*internal_soft = false;
+		}
+		else {
+			printf( "[CONFIG] INTERNAL_SOFT=%s: use 0 or 1\r\n", value );
+		}
+	}
+}
+
+bool disk_emu_read_internal_soft( void ) {
+	bool internal_soft = false;
+
+	if( !ini_read( CONFIG_INI_PATH, config_ini_handler, &internal_soft ) ) {
+		printf( "[CONFIG] %s not found\r\n", CONFIG_INI_PATH );
+		return false;
+	}
+	return internal_soft;
 }
 
 //	SET ファイル: title=, disks=, diskN=名前[,protect], titleN=ディスクの表示名 (N = 1〜DISK_SET_MAX_DISKS)
@@ -790,18 +821,25 @@ static bool is_fat12_16_bpb( const uint8_t *bpb ) {
 	return (total - overhead) / sectors_per_cluster < 65525;
 }
 
-static bool direct_detect_fat12_16( void ) {
+typedef enum {
+	direct_probe_ready,
+	direct_probe_io_error,
+	direct_probe_unsupported
+} direct_probe_result_t;
+
+static direct_probe_result_t direct_detect_fat12_16( void ) {
 	uint32_t lba;
 
 	if( disk_read( 0, s_buffer, 0, 1 ) != RES_OK ) {
-		return false;
+		printf( "[DISK] SD probe read failed: sector 0\r\n" );
+		return direct_probe_io_error;
 	}
 	if( is_fat12_16_bpb( s_buffer ) ) {
 		//	パーティションのない SD (先頭がブートセクター)
-		return true;
+		return direct_probe_ready;
 	}
 	if( s_buffer[510] != 0x55 || s_buffer[511] != 0xAA ) {
-		return false;
+		return direct_probe_unsupported;
 	}
 	//	MBR: 最初の有効なパーティションを調べる
 	for( int i = 0; i < 4; i++ ) {
@@ -811,29 +849,96 @@ static bool direct_detect_fat12_16( void ) {
 		}
 		lba = get_le32( &entry[8] );
 		if( disk_read( 0, s_buffer, lba, 1 ) != RES_OK ) {
-			return false;
+			printf( "[DISK] SD probe read failed: sector %lu\r\n", (unsigned long)lba );
+			return direct_probe_io_error;
 		}
-		return is_fat12_16_bpb( s_buffer );
+		return is_fat12_16_bpb( s_buffer ) ? direct_probe_ready : direct_probe_unsupported;
 	}
-	return false;
+	return direct_probe_unsupported;
 }
 
-static void direct_enter( void ) {
+static bool direct_initialize( bool quick_probe ) {
+	sdcard_init_result_t init;
+	direct_probe_result_t probe;
+	uint32_t sector_count;
+
+	init = sdcard_init_card( quick_probe );
+	if( init != SDCARD_INIT_READY ) {
+		if( init == SDCARD_INIT_FAILED ) {
+			printf( "[DISK] SD init failed\r\n" );
+		}
+		return false;
+	}
+	sector_count = sdcard_get_sector_count();
+	if( sector_count == 0 ) {
+		printf( "[DISK] SD capacity read failed\r\n" );
+		return false;
+	}
+	probe = direct_detect_fat12_16();
+	if( probe != direct_probe_ready ) {
+		if( probe == direct_probe_unsupported ) {
+			printf( "[DISK] SD is not FAT12/FAT16 --> offline\r\n" );
+		}
+		return false;
+	}
+	s_sector_count = sector_count;
+	return true;
+}
+
+static void direct_enter( bool quick_probe ) {
 	image_close();
 	sdcard_unmount();
 	s_ready = false;
 	s_wprot = false;
 	s_sector_count = 0;
-	if( !sdcard_init_card() ) {
-		printf( "[DISK] SD init failed\r\n" );
+	s_ready = direct_initialize( quick_probe );
+	s_direct_retry_at = s_ready ? 0 : to_ms_since_boot( get_absolute_time() ) + DISK_DIRECT_RETRY_INTERVAL_MS;
+}
+
+//	SD 直接モードで READY になるまで、SD カードの挿入を定期的に再確認する
+void disk_emu_poll( void ) {
+	uint8_t media;
+	uint32_t now;
+
+	if( s_mode != DISK_EMU_MODE_DIRECT ) {
 		return;
 	}
-	s_sector_count = sdcard_get_sector_count();
-	if( !direct_detect_fat12_16() ) {
-		printf( "[DISK] SD is not FAT12/FAT16 --> offline\r\n" );
+	if( s_ready ) {
+		media = FPGA_DISK_MEDIA_READY | (s_wprot ? FPGA_DISK_MEDIA_WPROT : 0);
+		if( s_sent_media != (int)media ) {
+			now = to_ms_since_boot( get_absolute_time() );
+			if( s_direct_retry_at == 0 || (int32_t)(now - s_direct_retry_at) >= 0 ) {
+				if( fpga_disk_get_request() ) {
+					return;
+				}
+				send_media( s_sent_media < 0 );
+				s_direct_retry_at = (s_sent_media == (int)media) ? 0 : now + DISK_DIRECT_RETRY_INTERVAL_MS;
+			}
+		}
 		return;
 	}
-	s_ready = true;
+	now = to_ms_since_boot( get_absolute_time() );
+	if( (int32_t)(now - s_direct_retry_at) < 0 ) {
+		return;
+	}
+	if( fpga_disk_get_request() ) {
+		return;
+	}
+	send_media( false );
+	direct_enter( true );
+	if( !s_ready ) {
+		return;
+	}
+	printf( "[DISK] SD direct mode ready\r\n" );
+	send_media( true );
+	disk_emu_print_status();
+}
+
+static void direct_invalidate( void ) {
+	s_ready = false;
+	s_sector_count = 0;
+	sdcard_unmount();
+	s_direct_retry_at = to_ms_since_boot( get_absolute_time() );
 }
 
 static uint8_t direct_read( uint32_t sector ) {
@@ -842,6 +947,7 @@ static uint8_t direct_read( uint32_t sector ) {
 	}
 	if( disk_read( 0, s_buffer, sector, 1 ) != RES_OK ) {
 		printf( "[DISK] SD read failed: sector %lu\r\n", (unsigned long)sector );
+		direct_invalidate();
 		return DISK_RESULT( DISK_ERR_OTHER );
 	}
 	return DISK_RESULT_OK;
@@ -853,6 +959,7 @@ static uint8_t direct_write( uint32_t sector ) {
 	}
 	if( disk_write( 0, s_buffer, sector, 1 ) != RES_OK ) {
 		printf( "[DISK] SD write failed: sector %lu\r\n", (unsigned long)sector );
+		direct_invalidate();
 		return DISK_RESULT( DISK_ERR_WRITE_FAULT );
 	}
 	return DISK_RESULT_OK;
@@ -862,10 +969,10 @@ static uint8_t direct_write( uint32_t sector ) {
 static void enter_mode( disk_emu_mode_t mode ) {
 	s_mode = mode;
 	if( mode == DISK_EMU_MODE_DIRECT ) {
-		direct_enter();
+		direct_enter( false );
 	}
 	else {
-		//	D キーでイメージモードに入るときに、BOOT.INI が未設定なら読み直す
+		//	イメージモードに入るときに、BOOT.INI が未設定なら読み直す
 		if( s_image_path[0] == '\0' && sdcard_init_and_mount() ) {
 			(void)load_boot_config();
 		}
@@ -962,23 +1069,6 @@ void disk_emu_service( void ) {
 
 	//	開き直しなどで READY/WPROT が変わったら FPGA に反映する
 	send_media( false );
-}
-
-// ---------------------------------------------------------
-bool disk_emu_toggle_mode( void ) {
-	if( fpga_disk_get_request() ) {
-		printf( "[DISK] busy; mode not changed\r\n" );
-		return false;
-	}
-	if( s_mode == DISK_EMU_MODE_DIRECT ) {
-		enter_mode( DISK_EMU_MODE_IMAGE );
-	}
-	else {
-		enter_mode( DISK_EMU_MODE_DIRECT );
-	}
-	send_media( true );
-	disk_emu_print_status();
-	return true;
 }
 
 // ---------------------------------------------------------
@@ -1119,37 +1209,55 @@ static int select_disk_in_set( const char *set_path_in, disk_emu_input_t input )
 }
 
 // ---------------------------------------------------------
+//	0 = SD 直接モード、1 以降 = SET ファイル (選んだディスクをイメージモードでマウント)
 bool disk_emu_select_set( disk_emu_input_t input ) {
 	char path[ DISK_PATH_MAX ];
+	bool is_direct;
 	int count;
 	int select;
 	int result;
 
-	if( s_mode != DISK_EMU_MODE_IMAGE ) {
-		printf( "[DISK] SET selection is available in image mode only\r\n" );
-		return false;
-	}
 	for( ;; ) {
-		count = list_set_files();
-		if( count <= 0 ) {
-			if( count == 0 ) {
-				printf( "[DISK] no SET file in %s\r\n", DISK_DIR );
-			}
-			return false;
+		is_direct = (s_mode == DISK_EMU_MODE_DIRECT);
+		if( is_direct ) {
+			//	MSX が SD に直接書いているので、FatFs のキャッシュを捨てて読み直させる
+			sdcard_unmount();
 		}
+		count = list_set_files();
+		if( count < 0 ) {
+			count = 0;
+		}
+		else if( count == 0 ) {
+			printf( "[DISK] no SET file in %s\r\n", DISK_DIR );
+		}
+		printf( "0: SD Direct Mode%s\r\n", is_direct ? " *" : "" );
 		for( int i = 0; i < count; i++ ) {
 			snprintf( path, sizeof(path), "%s%s", DISK_DIR, s_set_list[ i ].file );
-			printf( "%d: %s%s\r\n", i, s_set_list[ i ].title, strcasecmp( path, s_set_path ) == 0 ? " *" : "" );
+			printf( "%d: %s%s\r\n", i + 1, s_set_list[ i ].title,
+				(!is_direct && strcasecmp( path, s_set_path ) == 0) ? " *" : "" );
 		}
 		printf( "Q: exit\r\n" );
-		select = input( count );
+		select = input( count + 1 );
 		if( select < 0 ) {
 			//	まだ何もマウントしていないので、元のディスクが入ったまま
+			if( is_direct ) {
+				sdcard_unmount();
+			}
 			printf( "[DISK] keep current disk\r\n" );
 			disk_emu_print_status();
 			return false;
 		}
-		snprintf( path, sizeof(path), "%s%s", DISK_DIR, s_set_list[ select ].file );
+		if( select == 0 ) {
+			if( fpga_disk_get_request() ) {
+				//	処理中の要求は今のディスクで済ませてから切り替える
+				disk_emu_service();
+			}
+			enter_mode( DISK_EMU_MODE_DIRECT );
+			send_media( true );
+			disk_emu_print_status();
+			return s_ready;
+		}
+		snprintf( path, sizeof(path), "%s%s", DISK_DIR, s_set_list[ select - 1 ].file );
 		result = select_disk_in_set( path, input );
 		if( result > 0 ) {
 			return true;

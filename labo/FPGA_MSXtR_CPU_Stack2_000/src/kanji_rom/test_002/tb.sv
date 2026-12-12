@@ -6,10 +6,20 @@
 
 module tb;
 	localparam [23:0] c_kanji_base = 24'h7C0000;
+	localparam [23:0] c_copy_base = 24'h3C0000;
+	localparam [23:0] c_copy_size = 24'h000100;
 
 	reg				clk = 1'b0;
 	reg				clk_serial = 1'b0;
 	reg				reset = 1'b1;
+	reg				kanji_reset = 1'b0;
+	reg				copy_enable = 1'b0;
+	wire			copy_busy;
+	wire	[21:0]	copy_address;
+	wire	[7:0]	copy_data;
+	wire			copy_valid;
+	reg				copy_ready = 1'b1;
+	integer			copy_count = 0;
 	reg				bus_cs = 1'b0;
 	reg		[1:0]	bus_address = 2'd0;
 	reg				bus_write = 1'b0;
@@ -63,11 +73,13 @@ module tb;
 	);
 
 	ip_kanji_rom #(
-		.KANJI_BASE		( c_kanji_base	)
+		.KANJI_BASE		( c_kanji_base	),
+		.COPY_BASE		( c_copy_base	),
+		.COPY_SIZE		( c_copy_size	)
 	) u_kanji_rom (
 		.reset				( reset			),
 		.clk				( clk			),
-		.kanji_reset		( 1'b0			),
+		.kanji_reset		( kanji_reset	),
 		.bus_cs				( bus_cs		),
 		.bus_address		( bus_address	),
 		.bus_write			( bus_write		),
@@ -89,6 +101,12 @@ module tb;
 		.pico_buffer_rdata	(				),
 		.pico_done			(				),
 		.pico_status		(				),
+		.copy_enable		( copy_enable	),
+		.copy_busy			( copy_busy		),
+		.copy_address		( copy_address	),
+		.copy_data			( copy_data		),
+		.copy_valid			( copy_valid	),
+		.copy_ready			( copy_ready	),
 		.crom_cs			( crom_cs		),
 		.crom_address		( crom_address	),
 		.crom_write			( crom_write	),
@@ -164,6 +182,22 @@ module tb;
 	end
 
 	// -------------------------------------------------------------------------
+	//	SLOT#3-3 copy stream check (copy_ready is toggled to test the stall)
+	// -------------------------------------------------------------------------
+	always @( posedge clk ) begin
+		if( !reset ) begin
+			copy_ready <= ~copy_ready;
+			if( copy_valid ) begin
+				if( copy_address !== copy_count ) $fatal(1, "copy address expected %06h, got %06h", copy_count, copy_address);
+				if( copy_data !== flash_data( c_copy_base + copy_count ) ) begin
+					$fatal(1, "copy data at %06h expected %02h, got %02h", copy_count, flash_data( c_copy_base + copy_count ), copy_data);
+				end
+				copy_count <= copy_count + 1;
+			end
+		end
+	end
+
+	// -------------------------------------------------------------------------
 	//	CPU bus
 	// -------------------------------------------------------------------------
 	task automatic write_port( input [1:0] port_address, input [7:0] data );
@@ -224,6 +258,28 @@ module tb;
 		repeat(8) @( posedge clk );
 		#1 reset = 1'b0;
 		repeat(8) @( posedge clk );
+
+		//	SLOT#3-3 image copy at power-on (waits for copy_enable)
+		if( copy_busy !== 1'b1 ) $fatal(1, "copy_busy is not set at power-on");
+		repeat(100) @( posedge clk );
+		if( copy_count != 0 || fast_reads != 0 ) $fatal(1, "copy started before copy_enable");
+		#1 copy_enable = 1'b1;
+		timeout = 0;
+		while( copy_busy === 1'b1 ) begin
+			@( posedge clk );
+			timeout = timeout + 1;
+			if( timeout > 200000 ) $fatal(1, "copy timed out");
+		end
+		repeat(4) @( posedge clk );
+		if( copy_count != c_copy_size ) $fatal(1, "copy count expected %0d, got %0d", c_copy_size, copy_count);
+		if( last_read_address !== c_copy_base ) $fatal(1, "copy read address expected %06h, got %06h", c_copy_base, last_read_address);
+		//	MSX reset without a Pico update does not copy again
+		#1 kanji_reset = 1'b1;
+		repeat(4) @( posedge clk );
+		#1 kanji_reset = 1'b0;
+		repeat(100) @( posedge clk );
+		if( copy_busy !== 1'b0 || copy_count != c_copy_size ) $fatal(1, "copy restarted without a Pico update");
+		$display("SLOT#3-3 copy: OK (%0d clocks)", timeout);
 
 		//	BASIC / BIOS order: D8h, D9h, then 32 reads
 		write_port( 2'd0, 8'h60 );

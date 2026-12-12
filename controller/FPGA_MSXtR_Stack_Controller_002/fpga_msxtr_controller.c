@@ -68,6 +68,7 @@ static bool prev_reset_pressed;
 static uint8_t s_dipsw_startup_state;
 static bool s_keyboard_to_cpu = true;
 static bool s_suppress_menu_until_release;
+static bool s_internal_soft;
 
 static bool vdp_log_enabled = false;
 static uint32_t vdp_log_time;
@@ -216,6 +217,18 @@ static void reset_button( void ) {
 }
 
 // ---------------------------------------------------------
+//	内蔵ソフトスイッチ (S1990 R#5 bit6)。ROM Disk はこれが ON のときに有効 (MSX リセット時に判定)
+static void set_internal_soft( bool on ) {
+	if( fpga_set_internal_soft_switch( on ) ) {
+		s_internal_soft = on;
+		printf( "Internal soft switch: %s\r\n", on ? "ON" : "OFF" );
+	}
+	else {
+		printf( "Failed to set the internal soft switch.\r\n" );
+	}
+}
+
+// ---------------------------------------------------------
 static void initialization( void ) {
 
 	diag_log_init();
@@ -244,6 +257,7 @@ static void initialization( void ) {
 	sleep_ms(100);
 	// DOS が起動したときに READY が確定しているように、リセット解除前にメディア状態を設定する
 	disk_emu_init();
+	set_internal_soft( disk_emu_read_internal_soft() );
 	fpga_bootrom_enable( false );
 	fpga_msx_reset( false );
 	diag_log( "[C0] MSX reset released" );
@@ -307,8 +321,9 @@ static void print_local_key_menu( void ) {
 	printf( "4: KanjiROM update\r\n" );
 	printf( "5: KanjiROM glyph test\r\n" );
 	printf( "6: MapperRAM test\r\n" );
-	printf( "D: Disk mode toggle (BOOT.INI image <-> SD direct)\r\n" );
-	printf( "S: Select SET file (image mode)\r\n" );
+	printf( "7: SLOT#3-3 ROM update\r\n" );
+	printf( "8: Internal soft switch ON/OFF (now %s, ROM Disk: after MSX reset)\r\n", s_internal_soft ? "ON" : "OFF" );
+	printf( "S: Select disk mode / SET file (0 = SD direct)\r\n" );
 	printf( "E: Select disk in current SET file (image mode)\r\n" );
 	printf( "0: Help\r\n" );
 }
@@ -329,6 +344,7 @@ static void wait_ms_with_disk_service( uint32_t ms ) {
 		if( fpga_disk_request_pin() ) {
 			disk_emu_service();
 		}
+		disk_emu_poll();
 	} while( !time_reached( until ) );
 }
 
@@ -471,7 +487,8 @@ int main(void) {
 			else if( key_press( 0, 4 ) ) run_with_pico_bus( write_kanji_rom_image );
 			else if( key_press( 0, 5 ) ) run_with_pico_bus( test_kanji_rom_glyph );
 			else if( key_press( 0, 6 ) ) run_with_pico_bus( test_mapper_ram );
-			else if( key_press( 3, 1 ) ) disk_emu_toggle_mode();
+			else if( key_press( 0, 7 ) ) run_with_pico_bus( write_slot33_rom_image );
+			else if( key_press( 1, 0 ) ) set_internal_soft( !s_internal_soft );
 			else if( key_press( 5, 0 ) ) disk_emu_select_set( input_menu_number );
 			else if( key_press( 3, 2 ) ) disk_emu_select_disk( input_menu_number );
 			poll_disk_request();

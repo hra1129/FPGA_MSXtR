@@ -48,3 +48,26 @@ ROM1 kanji.rom
 40000h +---------------------+
 	   | Reserved 256KB      | Reserved					ff_fill.rom 0000h-3FFFh * 16
 80000h +---------------------+
+
+slot33.rom (SLOT#3-3 panasonic mapper ROM 4MB。Pico の 7キーで ConfigROM 3C0000h に書き込む)
+000000h +---------------------+
+        | FreeJE 1920KB       | BANK 000h-0EFh			bios/freeje_pna.rom 000000h-1DFFFFh
+1E0000h +---------------------+
+        | FreeJE RAM 128KB    | BANK 0F0h-0FFh (RAM)	bios/freeje_pna.rom 1E0000h-1FFFFFh (初期値)
+200000h +---------------------+
+        | ROM Disk 2MB        | BANK 100h-1FFh			romdisk.rom
+400000h +---------------------+
+
+romdisk.rom は make_rom_disk.py が rom_disk_image フォルダの内容から作る。
+FAT12、512byte/sector、4096 sectors、2 sectors/cluster、FAT 6 sectors x 2、ルート 112 エントリー、
+メディア ID F8h、MSX-DOS2 形式のブートセクター (VOL_ID)、ボリュームラベル ROMDISK。未使用領域は FFh。
+セクター N は ROM Disk 先頭から N x 512 byte の位置 (BANK 100h + N / 16)。ファイル名は大文字の 8.3 に変換する。
+
+ROM Disk は gt_diskrom_fat16_v25.rom 内の disk_driver (driver.asm) が MSX-DOS2 のドライブ C: として扱う (読み出し専用)。
+内蔵ソフトスイッチ (S1990 R#5 bit6、Pico の 8キーまたは SD カードの /config.ini の INTERNAL_SOFT=1) が ON のときだけ有効で、
+判定は MSX リセット後のドライバー初期化時に行う。MSX-DOS1 では見えない。
+ジオメトリーは driver.asm の rom_dpb に固定で書いてあるので、make_rom_disk.py の構成を変えるときは両方を合わせて直し、
+disk_driver/build_dos_rom.py で gt_diskrom_fat16_v25.rom を作り直すこと。
+`python build_dos_rom.py --trace <コピーした DOS ROM>` とすると、DOS2 側の ROM Disk の DSKIO/DSKCHG/GETDPB の
+呼び出しと結果を画面に表示するデバッグ版になる (`[R<先頭セクター>:<数>><アドレス>`、`[C<B><C>`、`[G<B><C>><HL>`、
+結果 `=<A><Cy><B>]`)。リリース用の ROM には使わないこと。

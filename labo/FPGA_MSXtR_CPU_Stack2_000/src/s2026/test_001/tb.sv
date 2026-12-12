@@ -29,6 +29,7 @@ module tb;
 	wire			r800_active;
 	wire			processor_mode;
 	wire	[1:0]	cpu_sel;
+	reg				internal_soft_switch;
 
 	integer			pass_count;
 	integer			fail_count;
@@ -65,7 +66,8 @@ module tb;
 		.z80_active			( z80_active			),
 		.r800_active		( r800_active			),
 		.processor_mode		( processor_mode		),
-		.cpu_sel			( cpu_sel				)
+		.cpu_sel			( cpu_sel				),
+		.internal_soft_switch	( internal_soft_switch	)
 	);
 
 	initial begin
@@ -150,6 +152,27 @@ module tb;
 		end
 	endtask
 
+	task automatic device_read_reg;
+		input [1:0] address;
+		output [7:0] data;
+		begin
+			while( !bus_ready ) begin
+				@( posedge clk );
+			end
+			@( posedge clk );
+			bus_cs		<= 1'b1;
+			bus_write	<= 1'b0;
+			bus_valid	<= 1'b1;
+			bus_address	<= address;
+			@( posedge clk );
+			bus_cs		<= 1'b0;
+			bus_valid	<= 1'b0;
+			bus_address	<= 2'd0;
+			#1;
+			data = bus_rdata_en ? bus_rdata : 8'hXX;
+		end
+	endtask
+
 	//	レジスタ index=6 に書き込み、cpu_change_target ビット(bit5)を発行する
 	task automatic request_cpu_change;
 		input target_r800;
@@ -214,6 +237,7 @@ module tb;
 		pico_run_ack		= 1'b1;
 		pico_change_req		= 1'b0;
 		pico_change_target	= 1'b0;
+		internal_soft_switch	= 1'b0;
 		bus_cs				= 1'b0;
 		bus_write			= 1'b0;
 		bus_valid			= 1'b0;
@@ -317,6 +341,22 @@ module tb;
 		@( posedge clk );
 		check( z80_run_req == 1'b0 && r800_run_req == 1'b1 && pico_run_req == 1'b0,
 				"run_req returns to the selected CPU after cpu_pause is released" );
+
+		// ---------------------------------------------------------
+		//	R#5 bit6 = SSW2 (internal software switch)
+		// ---------------------------------------------------------
+		begin
+			reg [7:0] rdata;
+			device_write_reg( 2'd0, 8'd5 );
+			device_read_reg( 2'd1, rdata );
+			check( rdata === 8'h00, "R#5 = 00h while SSW2 is OFF" );
+			internal_soft_switch = 1'b1;
+			device_read_reg( 2'd1, rdata );
+			check( rdata === 8'h40, "R#5 = 40h while SSW2 is ON" );
+			internal_soft_switch = 1'b0;
+			device_read_reg( 2'd1, rdata );
+			check( rdata === 8'h00, "R#5 follows SSW2 immediately" );
+		end
 
 		$display( "============================================================" );
 		$display( "Results: PASS = %0d, FAIL = %0d", pass_count, fail_count );

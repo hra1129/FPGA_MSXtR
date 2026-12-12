@@ -62,7 +62,13 @@ module dos_mapper (
 	input	[7:0]	disk_done_seq,
 	input	[7:0]	disk_done_result,
 	input			disk_media_set,
-	input	[7:0]	disk_media_value
+	input	[7:0]	disk_media_value,
+	//	disk_if ROM disk <-> Serial SRAM
+	output			rom_busy,
+	output			rom_req,
+	output	[22:0]	rom_address,
+	input	[63:0]	rom_rdata,
+	input			rom_done
 );
 	reg		[1:0]	ff_dos_bank;
 	wire			w_disk_access;
@@ -103,7 +109,12 @@ module dos_mapper (
 		.disk_done_seq		( disk_done_seq		),
 		.disk_done_result	( disk_done_result	),
 		.disk_media_set		( disk_media_set	),
-		.disk_media_value	( disk_media_value	)
+		.disk_media_value	( disk_media_value	),
+		.rom_busy			( rom_busy			),
+		.rom_req			( rom_req			),
+		.rom_address		( rom_address		),
+		.rom_rdata			( rom_rdata			),
+		.rom_done			( rom_done			)
 	);
 
 	always @( posedge clk ) begin

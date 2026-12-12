@@ -211,15 +211,15 @@ bool flashrom_write_image( const char *path, uint32_t base_address, const char *
 }
 
 // ---------------------------------------------------------
-static bool serialrom_write_image( const char *path ) {
+static bool serialrom_write_image( const char *path, uint32_t base_address, uint32_t size, const char *name ) {
 	FIL file;
 	FILINFO file_info;
 	UINT read_size;
 	uint8_t expected[FPGA_SERIALROM_PAGE_SIZE];
 	uint8_t actual[FPGA_SERIALROM_PAGE_SIZE];
 	FRESULT result = f_stat( path, &file_info );
-	if( result != FR_OK || file_info.fsize != FPGA_SERIALROM_SIZE ) {
-		printf( "SerialROM image must be exactly 262144 bytes: %s\r\n", path );
+	if( result != FR_OK || file_info.fsize != size ) {
+		printf( "%s image must be exactly %lu bytes: %s\r\n", name, (unsigned long)size, path );
 		return false;
 	}
 	result = f_open( &file, path, FA_READ );
@@ -227,45 +227,50 @@ static bool serialrom_write_image( const char *path ) {
 		printf( "f_open failed: %s (%d)\r\n", path, (int)result );
 		return false;
 	}
-	printf( "Erase SerialROM 00000h-3FFFFh...\r\n" );
-	if( !fpga_serialrom_erase() ) {
-		f_close( &file );
-		return false;
-	}
-	printf( "Write SerialROM: %s\r\n", path );
-	for( uint32_t offset = 0; offset < FPGA_SERIALROM_SIZE; offset += sizeof(expected) ) {
-		result = f_read( &file, expected, sizeof(expected), &read_size );
-		if( result != FR_OK || read_size != sizeof(expected) || !fpga_serialrom_program_page( offset, expected ) ) {
-			printf( "SerialROM write failed at 0x%05lX\r\n", (unsigned long)offset );
+	printf( "Erase SerialROM %06lXh-%06lXh...\r\n", (unsigned long)base_address, (unsigned long)(base_address + size - 1u) );
+	for( uint32_t offset = 0; offset < size; offset += FPGA_SERIALROM_BLOCK_SIZE ) {
+		if( !fpga_serialrom_erase( base_address + offset ) ) {
+			printf( "\r\nSerialROM erase failed at 0x%06lX\r\n", (unsigned long)(base_address + offset) );
 			f_close( &file );
 			return false;
 		}
-		if( (offset & 0x3FFFu) == 0 ) printf( "*" );
+		printf( "*" );
+	}
+	printf( "\r\nWrite SerialROM: %s\r\n", path );
+	for( uint32_t offset = 0; offset < size; offset += sizeof(expected) ) {
+		result = f_read( &file, expected, sizeof(expected), &read_size );
+		if( result != FR_OK || read_size != sizeof(expected) || !fpga_serialrom_program_page( base_address + offset, expected ) ) {
+			printf( "\r\nSerialROM write failed at 0x%06lX\r\n", (unsigned long)(base_address + offset) );
+			f_close( &file );
+			return false;
+		}
+		if( (offset & 0xFFFFu) == 0 ) printf( "*" );
 	}
 	if( f_lseek( &file, 0 ) != FR_OK ) {
 		f_close( &file );
 		return false;
 	}
-	printf( "\r\nVerify all 256KB...\r\n" );
-	for( uint32_t offset = 0; offset < FPGA_SERIALROM_SIZE; offset += sizeof(expected) ) {
+	printf( "\r\nVerify all %luKB...\r\n", (unsigned long)(size / 1024u) );
+	for( uint32_t offset = 0; offset < size; offset += sizeof(expected) ) {
 		result = f_read( &file, expected, sizeof(expected), &read_size );
-		if( result != FR_OK || read_size != sizeof(expected) || !fpga_serialrom_read( offset, actual, sizeof(actual) ) ) {
-			printf( "SerialROM verify read failed at 0x%05lX\r\n", (unsigned long)offset );
+		if( result != FR_OK || read_size != sizeof(expected) || !fpga_serialrom_read( base_address + offset, actual, sizeof(actual) ) ) {
+			printf( "\r\nSerialROM verify read failed at 0x%06lX\r\n", (unsigned long)(base_address + offset) );
 			f_close( &file );
 			return false;
 		}
 		for( size_t index = 0; index < sizeof(expected); index++ ) {
 			if( actual[index] != expected[index] ) {
-				printf( "SerialROM mismatch at 0x%05lX: expected %02X, actual %02X\r\n",
-					(unsigned long)(offset + index), expected[index], actual[index] );
+				printf( "\r\nSerialROM mismatch at 0x%06lX: expected %02X, actual %02X\r\n",
+					(unsigned long)(base_address + offset + index), expected[index], actual[index] );
 				f_close( &file );
 				return false;
 			}
 		}
+		if( (offset & 0xFFFFu) == 0 ) printf( "*" );
 	}
 	f_close( &file );
 	fpga_serialrom_set_verified( true );
-	printf( "SerialROM write and verify complete: 262144 bytes\r\n" );
+	printf( "\r\n%s write and verify complete: %lu bytes\r\n", name, (unsigned long)size );
 	return true;
 }
 
@@ -274,9 +279,18 @@ void write_kanji_rom_image( void ) {
 		printf( "SerialROM update requires Pico ownership and a mounted SD card\r\n" );
 		return;
 	}
-	serialrom_write_image( "/bios/kanji.rom" );
+	serialrom_write_image( "/bios/kanji.rom", FPGA_SERIALROM_KANJI_BASE, FPGA_SERIALROM_KANJI_SIZE, "KanjiROM" );
 }
 
+void write_slot33_rom_image( void ) {
+	if( fpga_get_bus_owner() != BUS_OWNER_PICO || !sdcard_init_and_mount() ) {
+		printf( "SerialROM update requires Pico ownership and a mounted SD card\r\n" );
+		return;
+	}
+	if( serialrom_write_image( "/bios/slot33.rom", FPGA_SERIALROM_SLOT33_BASE, FPGA_SERIALROM_SLOT33_SIZE, "SLOT#3-3 ROM" ) ) {
+		printf( "Press the MSX reset to load the new SLOT#3-3 ROM.\r\n" );
+	}
+}
 void write_flashrom_images( void ) {
 	const char *p_msxtr = "/bios/msxtr.rom";
 	const char *p_msx2p = "/bios/msx2p.rom";
@@ -378,13 +392,13 @@ void dump_flashrom_images( void ) {
 	uint8_t data[FPGA_SERIALROM_PAGE_SIZE];
 	dump_flashrom( "ROM0", FLASHROM_ROM0_BASE );
 	dump_flashrom( "ROM1", FLASHROM_ROM1_BASE );
-	if( !fpga_serialrom_read( 0, data, sizeof(data) ) ) {
+	if( !fpga_serialrom_read( FPGA_SERIALROM_KANJI_BASE, data, sizeof(data) ) ) {
 		printf( "SerialROM dump failed\r\n" );
 		return;
 	}
-	printf( "Dump SerialROM: 00000h-000FFh\r\n" );
+	printf( "Dump SerialROM: %06lXh-%06lXh\r\n", (unsigned long)FPGA_SERIALROM_KANJI_BASE, (unsigned long)(FPGA_SERIALROM_KANJI_BASE + 255u) );
 	for( unsigned int offset = 0; offset < sizeof(data); offset += 16 ) {
-		printf( "%05X:", offset );
+		printf( "%06lX:", (unsigned long)(FPGA_SERIALROM_KANJI_BASE + offset) );
 		for( unsigned int index = 0; index < 16; index++ ) printf( " %02X", data[offset + index] );
 		printf( "\r\n" );
 	}

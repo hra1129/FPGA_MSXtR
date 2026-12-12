@@ -44,11 +44,11 @@ module s2026_register (
 	output			device_rdata_en,
 	output			cpu_change_req,
 	output			cpu_change_target,
-	input			processor_mode
+	input			processor_mode,
+	input			internal_soft_switch		//	SSW2 (1: ON)
 );
 	reg		[3:0]	ff_register_index;
 	reg				ff_rom_mode;
-	reg				ff_switch;
 	reg		[15:0]	ff_freerun_counter;
 	reg		[7:0]	ff_div_counter;
 	reg				ff_device_ready;
@@ -76,7 +76,7 @@ module s2026_register (
 		input			rom_mode
 	);
 		case( register_index )
-		4'd5:		register_read = { 1'b0, switch, 6'd0 };
+		4'd5:		register_read = { 1'b0, switch, 6'd0 };			//	bit6: SSW2 (internal software switch)
 		4'd6:		register_read = { 1'b0, rom_mode, processor_mode, 5'd0 };
 		4'd13:		register_read = 8'h03;
 		4'd14:		register_read = 8'h2F;
@@ -87,7 +87,7 @@ module s2026_register (
 
 	assign w_register_read = register_read( 
 		ff_register_index, 
-		ff_switch, 
+		internal_soft_switch, 
 		processor_mode, 
 		ff_rom_mode 
 	);

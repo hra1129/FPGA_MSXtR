@@ -43,8 +43,8 @@ void disk_emu_reset( void );
 //	DISK_REQ=1 のときに呼ぶ。要求を 1 件処理する
 void disk_emu_service( void );
 
-//	モードを切り替える (DISK_REQ=0 のときだけ)。切り替えたら CHANGED を立てる
-bool disk_emu_toggle_mode( void );
+//	SD 直接モードがオフラインの間、カード挿入を定期的に再確認する
+void disk_emu_poll( void );
 
 disk_emu_mode_t disk_emu_get_mode( void );
 void disk_emu_print_status( void );
@@ -54,11 +54,15 @@ void disk_emu_print_status( void );
 //	番号の入力。0〜count-1 を返す。Q なら -1。入力待ちの間も DISK_REQ を処理すること
 typedef int (*disk_emu_input_t)( int count );
 
-//	S キー: /DSK/ の SET ファイルを選び、その中のディスクをマウントする (イメージモードのみ)
-//	マウントしたら CHANGED を立てて true。Q で抜けたら今のディスクのまま false
+//	S キー: 0 = SD 直接モード、1 以降 = /DSK/ の SET ファイルを選び、その中のディスクをイメージモードでマウントする
+//	切り替えたら CHANGED を立てて true。Q で抜けたら今のディスク / モードのまま false
 bool disk_emu_select_set( disk_emu_input_t input );
 
 //	E キー: 今の SET ファイルの中のディスクを選んでマウントする (イメージモードのみ)
 bool disk_emu_select_disk( disk_emu_input_t input );
+
+//	SD の /config.ini の INTERNAL_SOFT= (1 = ON, 0 = OFF) を返す。ファイルや項目がなければ false
+//	disk_emu_init() で SD をマウントした後に呼ぶこと
+bool disk_emu_read_internal_soft( void );
 
 #endif

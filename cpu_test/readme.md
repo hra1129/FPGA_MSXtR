@@ -134,6 +134,23 @@ z80test は 1 命令につき数千〜数万通りのレジスタ・フラグの
 - ED 71 の診断 ROM は ed71_test.rom（Z80 と R800 の比較）、ed71b_test.rom（R800 で A・B・C・F を変えた 9 ケース）、
   ed71c_test.rom（オペランドの出どころ）、ed71d_test.rom（置き換えが起きる確率）。
 
+## ROM Disk 直接読み出し診断（romdisk_diag.rom）
+- DOS・disk_driver・SD カードを使わず、カートリッジから起動して SLOT#3-2 の disk_if に直接 READ を発行する 16KB ROM。
+- `IFVER=03` を確認し、R800 ROM モードで DRIVE=1 の 4 セクターを順に読み出す。対象はブートセクター、FAT 先頭、ルートディレクトリ先頭、ルートにある `MSXDOS2.SYS` の先頭。現在のイメージでは LBA `0000h`、`0001h`、`000Dh`、`004Eh`（十進で 0、1、13、78）。
+- 各セクターの 512 バイトを同じイメージから埋め込んだ参照データと照合する。`READ...` はコマンド発行前、`DATA...` は DATA ウィンドウからの転送前、`OK` は照合完了を示す。全セクター一致で `PASS: ALL SECTORS MATCH` と表示する。
+- 最初のエラーで停止する。`BUSY TIMEOUT` は BUSY が解除されず、`DISK ERROR` は FPGA がエラーを返し、`MISMATCH +xxxxh E=xx G=xx` は表示したセクター内オフセットで期待値 E と実測値 G が異なることを示す。画面が `READ...` または `DATA...` のまま止まった場合も、最後の LBA と表示を記録する。
+- `build_romdisk_diag.bat` でビルドする。LBA と参照データは `controller/bios_image_tool/romdisk.rom` から自動抽出する。照合には実機の `slot33.rom` に組み込んだものと同じ `romdisk.rom` を使う。
+- 実機では更新した診断 ROM を外部カートリッジから起動する。FPGA・Pico ファームウェアの更新は不要。
+
+## ROM Disk DOS2 経由読み出し診断（ROMDTEST.COM）
+- MSX-DOS2 上で、カーネルと disk_driver を経由して C:（ROM Disk）を読む .COM。内蔵ソフトスイッチ ON で SD から起動し、リセット後 C: に触れる前に A: で実行する。`ROMDTEST Z` とすると最初に CPU を Z80 モードに切り替える。起動直後に `CPU=xx`（GETCPU の値：00 Z80、01 R800 ROM、02 R800 DRAM）を表示する。
+- 次に、カーネルを通さず、DRVTBL から C: のインターフェースを探してドライバーを CALSLT で直接呼ぶ（`DRIVER C: (NO KERNEL)`、`SLOT=xx LOCAL=xx`）。GETDPB（`CY`/`A`/`B` と DPB 18 バイト、期待値と一致で OK）、続いて DSKIO 読み出しを 4 回（LBA 0 を 1 セクター／LBA 40h から 16 セクター、宛先 8000h とページ 1 の 6000h）行い、照合表と比べて `OK` か `SIG NG=xx` を表示する。各段階は呼び出し前に名前を表示するので、止まった段階がわかる。ドライバーの DSKCHG は呼ばない（ROM Disk の初回「交換あり」報告をカーネル用に残すため）。
+- 続いて `_DPARM` でカーネルが認識した C: のパラメータを表示する。期待値は `MED=F8 SPC=02 RES=0001 FAT=02*06`、`DIR=0070 TOT=1000 R1=000D D1=0014`、`MAXC=07F7 VOL=E82B36D3`（VOL はイメージ生成ごとに変わる）。
+- 続いて全 4096 セクターを `_RDABS` で 3 通りに読む。1 セクターずつ（DTA 8000h）、16 セクターずつ（DTA 8000h）、16 セクターずつ（DTA 6000h：ページ 1 宛ての SECBUF/XFER 経路）。各セクターの 16bit 加算値 S1 と、その累積和 S2（位置ずれも検出）を `romdisk.rom` から作った表と照合する。
+- 不一致は `LBA xxxx G=S1/S2 E=S1/S2`、`_RDABS` のエラーは `LBA xxxx RDABS ERR=xx`、カーネルのディスクエラーは `DEFER ERR=xx F=xx SEC=xxxx N=xx`（無視して続行）と表示する。ディスクエラーはその場でも BIOS 経由で `!xx` と表示し、16 回目で中止（abort）を返して、エラーの無限ループで止まらないようにする。各パスの最後に `BAD=xxxx OK/NG`。進行中は `LBA xxxx` を上書き表示するので、止まった場合はその値を記録する。
+- 最後に `_FFIRST`/`_FNEXT` で C:\ のルートを列挙し、`END=D7`（ファイルなし）で終わる。
+- `build_romdisk_dostest.bat` でビルドする。照合表は `controller/bios_image_tool/romdisk.rom` から生成する。
+
 ## 速度ベンチマーク（CPU_BENCH.ROM）
 - 16KB の ROM。ビルドは `bench_build.bat`（`make_bench.py` で計測用カーネルを生成 → zma）。
 - 主要な命令の 1 単位あたりの実行クロック数を、Z80 / R800 × ROM 上 / RAM 上 の 4 通りで表示する。

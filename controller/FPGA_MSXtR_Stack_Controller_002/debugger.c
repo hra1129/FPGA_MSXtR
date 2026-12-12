@@ -174,12 +174,12 @@ static void print_binary_byte( uint8_t value ) {
 
 void test_kanji_rom_glyph( void ) {
 	uint8_t glyph[32];
-	const uint32_t jis1_han_address = 0x0B420u;
+	const uint32_t jis1_han_address = FPGA_SERIALROM_KANJI_BASE + 0x0B420u;
 	if( fpga_get_bus_owner() != BUS_OWNER_PICO ) {
 		printf( "Kanji test requires Pico bus ownership\r\n" );
 		return;
 	}
-	printf( "JIS1 3441h D8=A1 D9=16 (Kanji): SerialROM physical address %05lXh\r\n",
+	printf( "JIS1 3441h D8=A1 D9=16 (Kanji): SerialROM physical address %06lXh\r\n",
 			(unsigned long)jis1_han_address );
 	if( !fpga_serialrom_read( jis1_han_address, glyph, sizeof(glyph) ) ) {
 		printf( "Kanji ROM read failed\r\n" );

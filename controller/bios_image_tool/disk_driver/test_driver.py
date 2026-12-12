@@ -1,10 +1,12 @@
 """Run the disk_if driver of the DOS ROM on a Z80 model (pip install z80).
 
-usage: python test_driver.py <rom> <2dd.dsk> <dos2|dos1>
+usage: python test_driver.py <rom> <2dd.dsk> <dos2|dos1> [romdisk.rom]
     Run build_dos_rom.py first: the driver_<variant>.sym files are used.
     DSKIO/DSKCHG/GETDPB are called directly with a disk_if model that
-    serves the 720KB image; kernel helpers (WA_HELPER, RDSLT, XFER)
-    are emulated.
+    serves the 720KB image (DRIVE 0) and the ROM disk image (DRIVE 1,
+    IFVER 03h; default ../romdisk.rom); kernel helpers (WA_HELPER,
+    RDSLT, XFER), CHPUT via CALSLT (build_dos_rom.py --trace) and
+    S1990 R#5 (internal soft switch) are emulated.
 """
 import os
 import re
@@ -12,11 +14,14 @@ import sys
 import z80
 
 ROM, DSK, VAR = sys.argv[1], sys.argv[2], sys.argv[3]
+ROMDISK = sys.argv[4] if len(sys.argv) > 4 else os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "romdisk.rom")
 SYMBASE = "driver"
 BANK = 0 if VAR == "dos2" else 3
 WA_HELPER = 0x4DD8 if VAR == "dos2" else 0x5FC2
 REG_HELPER = 0x4E09 if VAR == "dos2" else 0x5FF6
 RDSLT = 0x000C
+CALSLT = 0x001C
 SENT = 0x0100
 WA = 0xF100
 SECBUF = 0xE000
@@ -52,6 +57,8 @@ class DiskIf:
         self.pend = None
         self.log = []
         self.direct = False
+        self.ifver = 0x03
+        self.rom = open(ROMDISK, "rb").read()
 
     # Pico model of the DSKFMT request (image mode only)
     FORMATS = {
@@ -98,6 +105,16 @@ class DiskIf:
         lba = self.sector[0] | self.sector[1] << 8 | self.sector[2] << 16 | self.sector[3] << 24
         nsec = len(self.img) // 512
         self.ptr = 0
+        if self.drive == 1 and self.ifver == 0x03:
+            if cmd == 2:
+                self.err, self.errcode = 1, 0
+            elif lba >= 4096:
+                self.err, self.errcode = 1, 8
+            else:
+                self.buf[:] = self.rom[lba * 512:(lba + 1) * 512]
+                self.err = 0
+                self.log.append(("ROM", lba))
+            return
         if not self.ready or self.drive != 0:
             self.err, self.errcode = 1, 2
             return
@@ -140,7 +157,7 @@ class DiskIf:
         if a == 0x7FFA:
             return self.errcode
         if a == 0x7FFB:
-            return 0x02
+            return self.ifver
         return 0xFF
 
     def write(self, a, v):
@@ -181,6 +198,9 @@ class Machine:
         self.a8 = 0xFC
         self.xfer = 0
         self.ldi = 0
+        self.ssw = 0
+        self.s1990_idx = 0
+        self.trace = []
         self.m.set_input_callback(self.io_in)
         self.m.set_output_callback(self.io_out)
 
@@ -188,11 +208,15 @@ class Machine:
         port &= 0xFF
         if port == 0xA8:
             return self.a8
+        if port == 0xE5:
+            return 0x40 if self.s1990_idx == 5 and self.ssw else 0x00
         return 0x00
 
     def io_out(self, port, v):
         if port & 0xFF == 0xA8:
             self.a8 = v
+        if port & 0xFF == 0xE4:
+            self.s1990_idx = v
 
     def ret(self):
         m = self.m
@@ -226,6 +250,12 @@ class Machine:
                 continue
             if pc == RDSLT:
                 m.a = 0x98
+                self.ret()
+                continue
+            if pc == CALSLT and m.ix == 0x00A2:     # CHPUT (DEBUG_TRACE build)
+                self.trace.append(chr(m.a))
+                m.af = m.af ^ 0x5AFF                # CHPUT may destroy AF
+                m.bc, m.de, m.hl, m.ix, m.iy = 0x1111, 0x2222, 0x3333, 0x4444, 0x5555
                 self.ret()
                 continue
             if pc == 0xF36E:
@@ -474,6 +504,100 @@ if VAR == "dos2":
     mc.call(SYM["DSKIO_BODY"], a=0, f=0, bc=0x01F8, de=0, hl=0x9000)
     check("Cy=0", not cy(m))
     check("log", mc.dif.log == [("RD", POFF)])
+
+print("IFVER 02h (no ROM disk engine) is still accepted")
+mc2 = Machine()
+mc2.dif.ifver = 0x02
+mc2.ssw = 1
+mc2.call(SYM["INIENV_BODY"])
+check("IFPRESENT set, ROMDISK clear", mc2.m.memory[WA] & 0x11 == 0x01)
+mc2.call(SYM["DRIVES_BODY"], f=0x00)
+check("L=2", mc2.m.l == 2)
+
+print("IFVER FFh (no interface): L=0")
+mc2 = Machine()
+mc2.dif.ifver = 0xFF
+mc2.ssw = 1
+mc2.call(SYM["INIENV_BODY"])
+check("IFPRESENT clear", mc2.m.memory[WA] & 0x11 == 0)
+mc2.call(SYM["DRIVES_BODY"], f=0x00)
+check("L=0", mc2.m.l == 0)
+
+print("ROM disk: internal soft switch OFF")
+mc2 = Machine()
+mc2.call(SYM["INIENV_BODY"])
+check("ROMDISK clear", mc2.m.memory[WA] & 0x10 == 0)
+mc2.call(SYM["DRIVES_BODY"], f=0x00)
+check("L=2", mc2.m.l == 2)
+if VAR == "dos2":
+    mc2.call(SYM["DSKIO_BODY"], a=2, f=0, bc=0x01F8, de=0, hl=0x9000)
+    check("DSKIO drive 2: A=2", cy(mc2.m) == 1 and mc2.m.a == 2 and mc2.dif.log == [])
+
+print("ROM disk: internal soft switch ON")
+mc2 = Machine()
+m2 = mc2.m
+mc2.ssw = 1
+mc2.call(SYM["INIENV_BODY"])
+mc2.call(SYM["DRIVES_BODY"], f=0x00)
+if VAR == "dos1":
+    check("DOS1: ROMDISK clear", m2.memory[WA] & 0x10 == 0)
+    check("DOS1: L=2", m2.l == 2)
+else:
+    rom = mc2.dif.rom
+    check("ROMDISK set", m2.memory[WA] & 0x11 == 0x11)
+    check("L=3", m2.l == 3)
+    mc2.call(SYM["DRIVES_BODY"], f=0x40)
+    check("L=3 with CONTROL", m2.l == 3)
+    mc2.ssw = 0
+    mc2.call(SYM["DSKCHG_BODY"], a=2, bc=0x00F8, hl=DPB)
+    check("DSKCHG 1st: B=FFh", m2.b == 0xFF and not cy(m2) and m2.hl == DPB)
+    mc2.call(SYM["DSKCHG_BODY"], a=2, bc=0x00F8, hl=DPB)
+    check("DSKCHG 2nd: B=01h", m2.b == 0x01 and not cy(m2))
+    m2.set_memory_block(DPB, bytes(20))
+    mc2.call(SYM["GETDPB_BODY"], a=2, bc=0xF8F8, hl=DPB)
+    check("GETDPB Cy=0", not cy(m2))
+    dpb = bytes(m2.memory[DPB + 1:DPB + 19])
+    print("  DPB+1:", dpb.hex(" "))
+    spc, res, nf, rootn, tot, media, fsz = rom[13], rom[14] | rom[15] << 8, rom[16], \
+        rom[17] | rom[18] << 8, rom[19] | rom[20] << 8, rom[21], rom[22] | rom[23] << 8
+    root = res + nf * fsz
+    data = root + rootn // 16
+    want = bytes([media, 0x00, 0x02, 0x0F, 0x04, spc - 1, spc.bit_length(), res & 0xFF, res >> 8,
+                  nf, rootn, data & 0xFF, data >> 8]) + ((tot - data) // spc + 1).to_bytes(2, "little") + \
+        bytes([fsz, root & 0xFF, root >> 8])
+    check("DPB = romdisk.rom BPB", dpb == want)
+    check("DPB address only", m2.memory[DPB] == 0 and m2.memory[DPB + 19] == 0)
+    print("ROM disk: DSKIO read 4 sectors (0..3) -> 9000h")
+    mc2.dif.log.clear()
+    m2.set_memory_block(0x9000, bytes(2048))
+    mc2.call(SYM["DSKIO_BODY"], a=2, f=0, bc=0x04F8, de=0, hl=0x9000)
+    check("Cy=0", not cy(m2))
+    check("data", bytes(m2.memory[0x9000:0x9800]) == rom[0:2048])
+    check("log", mc2.dif.log == [("ROM", i) for i in range(4)])
+    check("DRIVE=1", mc2.dif.drive == 1)
+    print("ROM disk: DSKIO read 2 sectors (4094,4095) -> 5000h (page 1)")
+    mc2.dif.log.clear()
+    mc2.call(SYM["DSKIO_BODY"], a=2, f=0, bc=0x02F8, de=4094, hl=0x5000)
+    check("Cy=0", not cy(m2))
+    check("data", bytes(m2.memory[0x5000:0x5400]) == rom[4094 * 512:4096 * 512])
+    print("ROM disk: DSKIO read beyond end (4095, 4096)")
+    mc2.call(SYM["DSKIO_BODY"], a=2, f=0, bc=0x02F8, de=4095, hl=0x9000)
+    check("A=8, B=1", cy(m2) == 1 and m2.a == 8 and m2.b == 1)
+    print("ROM disk: DSKIO write")
+    mc2.dif.log.clear()
+    mc2.call(SYM["DSKIO_BODY"], a=2, f=1, bc=0x01F8, de=10, hl=0x9000)
+    check("A=0 (write protected)", cy(m2) == 1 and m2.a == 0 and mc2.dif.log == [])
+    print("ROM disk: DSKFMT drive 2")
+    mc2.call(SYM["A_DSKFMT"], a=1, de=0x0200, hl=0xC000, bc=0x2000)
+    check("A=0 (write protected)", cy(m2) == 1 and m2.a == 0 and mc2.dif.log == [])
+    print("SD drive still works with the ROM disk")
+    mc2.dif.log.clear()
+    mc2.call(SYM["DSKIO_BODY"], a=0, f=0, bc=0x01F9, de=2, hl=0x9000)
+    check("Cy=0", not cy(m2))
+    check("log", mc2.dif.log[-1:] == [("RD", 2)])
+    check("data", bytes(m2.memory[0x9000:0x9200]) == bytes(mc2.dif.img[1024:1536]))
+    if mc2.trace:
+        print("  trace:", "".join(mc2.trace))
 
 def fmt_machine():
     mc = Machine()

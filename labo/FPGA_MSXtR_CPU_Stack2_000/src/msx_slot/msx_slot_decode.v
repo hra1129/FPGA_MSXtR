@@ -106,7 +106,7 @@ module msx_slot_decode (
 	// ---------------------------------------------------------
 	//	Access target select
 	// ---------------------------------------------------------
-	//	SLOT#0-0〜0-3 の page#0/1, SLOT#3-1 の全ページ, SLOT#3-3 の page#0 が FlashROM(ROM0)
+	//	SLOT#0-0〜0-3 の page#0/1, SLOT#3-1 の全ページ, SLOT#3-2 の page#1 が FlashROM(ROM0)
 	assign w_rom0_sel		= ~bus_io & (
 								  (   ( w_primary_slot == 2'd0 ) & ~w_page[1] ) |
 								  ( ( ( w_primary_slot == 2'd3 ) & ( w_secondary_slot == 2'd1 ) ) ) |

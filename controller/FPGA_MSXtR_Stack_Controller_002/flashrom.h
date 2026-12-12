@@ -43,6 +43,7 @@ bool flashrom_write_image( const char *path, uint32_t base_address, const char *
 void write_flashrom_images( void );
 void write_extrom_image( void );
 void write_kanji_rom_image( void );
+void write_slot33_rom_image( void );
 void dump_flashrom_images( void );
 
 #endif // _FLASHROM_H__

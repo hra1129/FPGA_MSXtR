@@ -15,6 +15,8 @@
 
 #define SD_SPI_SLOW_HZ 100000
 #define SD_SPI_FAST_HZ 12500000
+#define SD_READY_TIMEOUT_MS 500
+#define SD_PROBE_READY_TIMEOUT_MS 1
 
 #define CT_MMC 0x01
 #define CT_SD1 0x02
@@ -58,10 +60,10 @@ static bool sd_wait_ready(uint32_t timeout_ms) {
     return false;
 }
 
-static bool sd_select_card(void) {
+static bool sd_select_card(uint32_t timeout_ms) {
     sd_cs_select();
     (void)spi_txrx(0xff);
-    if (!sd_wait_ready(500)) {
+    if (!sd_wait_ready(timeout_ms)) {
         sd_cs_deselect();
         (void)spi_txrx(0xff);
         return false;
@@ -113,21 +115,21 @@ static int sd_xmit_datablock(const uint8_t *buff, uint8_t token) {
     return 1;
 }
 
-static int sd_send_cmd(uint8_t cmd, uint32_t arg) {
+static int sd_send_cmd_timeout(uint8_t cmd, uint32_t arg, uint32_t timeout_ms) {
     uint8_t response;
     uint8_t crc = 0x01;
     uint8_t retry = 10;
 
     if (cmd & 0x80) {
         cmd &= 0x7f;
-        response = sd_send_cmd(55, 0);
+        response = sd_send_cmd_timeout(55, 0, timeout_ms);
         if (response > 1) {
             return response;
         }
     }
 
     sd_deselect_card();
-    if (!sd_select_card()) {
+    if (!sd_select_card(timeout_ms)) {
         return 0xff;
     }
 
@@ -155,6 +157,10 @@ static int sd_send_cmd(uint8_t cmd, uint32_t arg) {
     return response;
 }
 
+static int sd_send_cmd( uint8_t cmd, uint32_t arg ) {
+	return sd_send_cmd_timeout( cmd, arg, SD_READY_TIMEOUT_MS );
+}
+
 static void sd_spi_init_once(void) {
     if (g_spi_initialized) {
         return;
@@ -162,6 +168,7 @@ static void sd_spi_init_once(void) {
 
     spi_init(SD_SPI, SD_SPI_SLOW_HZ);
     gpio_set_function(SD_PIN_MISO, GPIO_FUNC_SPI);
+    gpio_pull_up(SD_PIN_MISO);
     gpio_set_function(SD_PIN_SCK, GPIO_FUNC_SPI);
     gpio_set_function(SD_PIN_MOSI, GPIO_FUNC_SPI);
 
@@ -172,15 +179,11 @@ static void sd_spi_init_once(void) {
     g_spi_initialized = true;
 }
 
-DSTATUS disk_initialize(BYTE pdrv) {
+sdcard_init_result_t sdcard_init_card( bool quick_probe ) {
     uint8_t ty = 0;
     uint8_t ocr[4];
     uint8_t cmd;
     int res;
-
-    if (pdrv != 0) {
-        return STA_NOINIT;
-    }
 
     // lcd_printf("[SD] disk_initialize start\n");
     sd_spi_init_once();
@@ -190,17 +193,18 @@ DSTATUS disk_initialize(BYTE pdrv) {
 
     res = 0xff;
     for (int i = 0; i < 20; ++i) {
-        res = sd_send_cmd(0, 0);
+        res = sd_send_cmd_timeout(0, 0, quick_probe ? SD_PROBE_READY_TIMEOUT_MS : SD_READY_TIMEOUT_MS);
         // lcd_printf("[SD] CMD0 try %d -> 0x%02x\n", i + 1, res);
-        if (res == 1) {
+        if (res == 1 || quick_probe) {
             break;
         }
         sleep_ms(10);
     }
     if (res != 1) {
+        sd_deselect_card();
         g_status = STA_NOINIT;
         // lcd_printf("[SD] disk_initialize failed\n");
-        return g_status;
+        return quick_probe && (res & 0x80) ? SDCARD_INIT_NO_RESPONSE : SDCARD_INIT_FAILED;
     }
 
     res = sd_send_cmd(8, 0x1aa);
@@ -274,7 +278,15 @@ DSTATUS disk_initialize(BYTE pdrv) {
         // lcd_printf("[SD] disk_initialize failed\n");
     }
 
-    return g_status;
+    return ty ? SDCARD_INIT_READY : SDCARD_INIT_FAILED;
+}
+
+DSTATUS disk_initialize( BYTE pdrv ) {
+	if( pdrv != 0 ) {
+		return STA_NOINIT;
+	}
+	(void)sdcard_init_card( false );
+	return g_status;
 }
 
 DSTATUS disk_status(BYTE pdrv) {
@@ -365,7 +377,7 @@ DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff) {
 
     switch (cmd) {
     case CTRL_SYNC:
-        if (sd_select_card()) {
+        if (sd_select_card(SD_READY_TIMEOUT_MS)) {
             sd_deselect_card();
             return RES_OK;
         }
@@ -416,10 +428,6 @@ bool sdcard_init_and_mount(void) {
     // lcd_printf("[SD] f_mount -> %d\n", fr);
     g_mounted = (fr == FR_OK);
     return g_mounted;
-}
-
-bool sdcard_init_card(void) {
-    return (disk_initialize(0) & STA_NOINIT) == 0;
 }
 
 void sdcard_unmount(void) {
