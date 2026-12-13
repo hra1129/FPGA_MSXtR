@@ -37,7 +37,10 @@ module address_decode (
 	input			device_write,
 	input			bootrom_en,
 	input	[7:0]	primary_slot,
+	input	[7:0]	secondary_slot0,
 	input	[7:0]	secondary_slot3,
+	input			dram_mode,					//	1: S1990 DRAM mode
+	input			mapper_write_protect,		//	1: the current mapper segment holds a ROM image (DRAM mode)
 	input	[1:0]	dos_bank,
 	input	[7:0]	device_ppi_rdata,
 	input			device_ppi_rdata_en,
@@ -98,6 +101,8 @@ module address_decode (
 	output	[1:0]	access_secondary_slot3,
 	output			slot3_0_selected,
 	output			slot3_3_selected,
+	output			dram_rom_selected,			//	1: ROM page read from the mapper RAM (DRAM mode)
+	output	[1:0]	dram_rom_index,				//	0/1: MAIN-ROM page0/1, 2: SUB-ROM, 3: KanjiDriver (lower)
 	output			secondary_cs,
 	output			ssram_active,
 	output	[7:0]	device_rdata,
@@ -105,6 +110,12 @@ module address_decode (
 	output			device_ready
 );
 	wire			w_slot3_3_memory;
+	wire	[1:0]	w_access_secondary_slot0;
+	wire			w_slot0_0_selected;
+	wire			w_slot3_1_selected;
+	wire			w_dram_rom_page;
+	wire			w_slot3_0_memory;
+	wire			w_write_discard;
 
 	assign access_primary_slot	=	(device_address[15:14] == 2'd0) ? primary_slot[1:0] :
 									(device_address[15:14] == 2'd1) ? primary_slot[3:2] :
@@ -115,6 +126,23 @@ module address_decode (
 
 	assign slot3_0_selected		= (access_primary_slot == 2'd3) && (access_secondary_slot3 == 2'd0);
 	assign slot3_3_selected		= (access_primary_slot == 2'd3) && (access_secondary_slot3 == 2'd3);
+
+	assign w_access_secondary_slot0 = (device_address[15:14] == 2'd0) ? secondary_slot0[1:0] :
+									  (device_address[15:14] == 2'd1) ? secondary_slot0[3:2] :
+									  (device_address[15:14] == 2'd2) ? secondary_slot0[5:4] : secondary_slot0[7:6];
+	assign w_slot0_0_selected	= (access_primary_slot == 2'd0) && (w_access_secondary_slot0 == 2'd0);
+	assign w_slot3_1_selected	= (access_primary_slot == 2'd3) && (access_secondary_slot3 == 2'd1);
+
+	//	DRAM mode: SLOT#0-0 page0/1 (MAIN-ROM) and SLOT#3-1 page0/1 (SUB-ROM,
+	//	KanjiDriver lower) are read from the last 64KB of the mapper RAM.
+	assign w_dram_rom_page		= dram_mode & ~device_io & ~device_address[15] & (w_slot0_0_selected | w_slot3_1_selected);
+	assign dram_rom_selected	= w_dram_rom_page;
+	assign dram_rom_index		= { w_slot3_1_selected, device_address[14] };
+
+	//	Writes to the ROM pages and to the protected mapper segments are
+	//	acknowledged and discarded.
+	assign w_slot3_0_memory		= slot3_0_selected & ~device_io & ( device_address != 16'hFFFF );
+	assign w_write_discard		= device_write & (w_dram_rom_page | (w_slot3_0_memory & mapper_write_protect));
 
 	assign secondary_cs			= ~device_io && (device_address == 16'hFFFF) &&
 								  ((primary_slot[7:6] == 2'd0) || (primary_slot[7:6] == 2'd3));
@@ -145,7 +173,7 @@ module address_decode (
 								device_pause_led_rdata_en | 
 								device_bootrom_rdata_en |
 								device_s2026_rdata_en;
-	assign device_ready		= ( performance_start_cs || performance_stop_cs ) ? 1'b1 :
+	assign device_ready		= ( performance_start_cs || performance_stop_cs || w_write_discard ) ? 1'b1 :
 							  ppi_cs				? device_ppi_ready			:
 							  memory_mapper_cs		? device_mapper_ready		:
 							  dos_mapper_cs			? device_dos_mapper_ready	:
@@ -165,9 +193,11 @@ module address_decode (
 	//	SLOT#3-0 memory access (0000h-FFFEh) -> Serial SRAM 000000h-3FFFFFh (via memory mapper)
 	//	SLOT#3-3 memory access (0000h-FFFEh) -> Serial SRAM 400000h-7FFFFFh (via panasonic mapper)
 	//	or the panasonic mapper registers
+	//	DRAM mode ROM page read -> Serial SRAM 3F0000h-3FFFFFh
 	assign w_slot3_3_memory	= slot3_3_selected & ~device_io & ( device_address != 16'hFFFF );
-	assign ssram_cs			= (slot3_0_selected & ~device_io & ( device_address != 16'hFFFF )) |
-							  (w_slot3_3_memory & panasonic_ssram_sel);
+	assign ssram_cs			= (w_slot3_0_memory & ~w_write_discard) |
+							  (w_slot3_3_memory & panasonic_ssram_sel) |
+							  (w_dram_rom_page & ~device_write);
 	assign panasonic_cs		= w_slot3_3_memory & ~panasonic_ssram_sel;
 	//	I/O A0h-A2h -> SSG
 	assign ssg_cs			= device_io & ( device_address[7:2] == 6'b101000 );

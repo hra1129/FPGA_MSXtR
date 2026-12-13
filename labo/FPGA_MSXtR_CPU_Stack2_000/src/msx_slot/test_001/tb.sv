@@ -199,6 +199,7 @@ module tb;
 		.slot_secondary3	( slot_secondary3	),
 		.dos_bank			( dos_bank			),
 		.slot1_rom_mode	( slot1_rom_mode	),
+		.dram_mode			( 1'b0				),
 		.cpu_rom0_cs			( cpu_rom0_cs		)
 	);
 

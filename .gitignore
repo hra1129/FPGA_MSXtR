@@ -27,3 +27,6 @@ __pycache__
 vectors.txt
 data_sheet
 rom_disk_image
+a1gt_view
+MSX-VIEW/patched
+MSX-VIEW/tools/local_analysis/

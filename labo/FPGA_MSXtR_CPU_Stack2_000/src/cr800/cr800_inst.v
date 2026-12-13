@@ -802,7 +802,13 @@ module cr800_inst #(
 			ff_got_ready	<= 1'b0;
 		end
 		else if( !ff_run ) begin
-			// hold
+			//	CPU切替で停止した M1 サイクルは T1 で読み出し要求を発行済み。停止中の応答は
+			//	取り込まずに要求を取り下げ、再開後の CY_CLASSIFY1 で再発行する (取り下げないと
+			//	r800_cache が c_release で bus_valid の解除を待ち続ける)
+			if( ff_bus_valid && bus_rdata_en ) begin
+				ff_bus_valid	<= 1'b0;
+				ff_bus_issued	<= 1'b0;
+			end
 		end
 		else if( w_issue ) begin
 			ff_bus_valid	<= 1'b1;

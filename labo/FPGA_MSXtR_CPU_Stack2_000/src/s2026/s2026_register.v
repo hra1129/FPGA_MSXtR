@@ -45,7 +45,8 @@ module s2026_register (
 	output			cpu_change_req,
 	output			cpu_change_target,
 	input			processor_mode,
-	input			internal_soft_switch		//	SSW2 (1: ON)
+	input			internal_soft_switch,		//	SSW2 (1: ON)
+	output			dram_mode					//	R#6 bit6 = 0: ROM images in the mapper RAM
 );
 	reg		[3:0]	ff_register_index;
 	reg				ff_rom_mode;
@@ -141,6 +142,7 @@ module s2026_register (
 
 	assign cpu_change_req		= ff_cpu_change_req;
 	assign cpu_change_target	= ff_processor_mode;
+	assign dram_mode			= ~ff_rom_mode;
 
 	always @( posedge clk ) begin
 		if( !reset_n ) begin

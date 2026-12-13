@@ -117,6 +117,7 @@ module msx_slot #(
 	input	[7:0]	slot_secondary3,
 	input	[1:0]	dos_bank,
 	input	[1:0]	slot1_rom_mode,
+	input			dram_mode,			//	1: MAIN-ROM/SUB-ROM/KanjiDriver(lower) are read from the mapper RAM
 	output			cpu_rom0_cs,
 	output			cpu_slot12_cs,		//	1: 選択中CPUのアドレスが SLOT#1/#2 (メモリアクセス判定用)
 	output			cpu_flash_cs		//	1: 選択中CPUのアドレスがオンボードFlashROM (1clk遅延のデコード結果)
@@ -296,7 +297,7 @@ module msx_slot #(
 				{ 2'd0, 2'd0 }: begin
 					//	SLOT#0-0 page#0: MAIN-ROM (lower)
 					ff_slot_a				<= { 3'd0, 2'b00, w_slot_address[13:0] };
-					ff_slot_rom0_ce_n		<= ~slot_rfsh_n;
+					ff_slot_rom0_ce_n		<= ~slot_rfsh_n | dram_mode;
 					ff_slot_rom1_ce_n		<= 1'b1;
 					ff_slot_sltsl0_n		<= 1'b1;
 					ff_slot_sltsl1_n		<= 1'b1;
@@ -309,7 +310,7 @@ module msx_slot #(
 				{ 2'd0, 2'd1 }: begin
 					//	SLOT#0-0 page#1: MAIN-ROM (upper)
 					ff_slot_a				<= { 3'd0, 2'b01, w_slot_address[13:0] };
-					ff_slot_rom0_ce_n	<= ~slot_rfsh_n;
+					ff_slot_rom0_ce_n	<= ~slot_rfsh_n | dram_mode;
 					ff_slot_rom1_ce_n		<= 1'b1;
 					ff_slot_sltsl0_n		<= 1'b1;
 					ff_slot_sltsl1_n		<= 1'b1;
@@ -494,7 +495,7 @@ module msx_slot #(
 				{ 2'd1, 2'd0 }: begin
 					//	SLOT#3-1 page#0: EXT-ROM
 					ff_slot_a				<= { 3'd2, 2'b00, w_slot_address[13:0] };
-					ff_slot_rom0_ce_n		<= ~slot_rfsh_n;
+					ff_slot_rom0_ce_n		<= ~slot_rfsh_n | dram_mode;
 					ff_slot_rom1_ce_n		<= 1'b1;
 					ff_slot_sltsl0_n		<= 1'b1;
 					ff_slot_sltsl1_n		<= 1'b1;
@@ -507,7 +508,7 @@ module msx_slot #(
 				{ 2'd1, 2'd1 }: begin
 					//	SLOT#3-1 page#1: KanjiDriver (Lower)
 					ff_slot_a				<= { 3'd2, 2'b01, w_slot_address[13:0] };
-					ff_slot_rom0_ce_n	<= ~slot_rfsh_n;
+					ff_slot_rom0_ce_n	<= ~slot_rfsh_n | dram_mode;
 					ff_slot_rom1_ce_n		<= 1'b1;
 					ff_slot_sltsl0_n		<= 1'b1;
 					ff_slot_sltsl1_n		<= 1'b1;

@@ -417,6 +417,10 @@ module fpga_msxtr_cpu_stack2 (
 	wire	[8:0]	w_panasonic_bank;				//	SRAM address [21:13]
 	wire			w_slot3_0_selected;
 	wire			w_slot3_3_selected;
+	wire			w_dram_mode;					//	S1990 DRAM mode (R#6 bit6 = 0)
+	wire			w_dram_rom_selected;
+	wire	[1:0]	w_dram_rom_index;
+	wire			w_mapper_write_protect;
 	wire	[1:0]	w_access_primary_slot;
 	wire	[1:0]	w_access_secondary_slot3;
 
@@ -904,7 +908,8 @@ module fpga_msxtr_cpu_stack2 (
 		.r800_active					( w_r800_active						),
 		.processor_mode					( w_processor_mode					),		//	0: Z80, 1: R800
 		.cpu_sel						( w_cpu_sel							),
-		.internal_soft_switch			( w_internal_soft_switch			)
+		.internal_soft_switch			( w_internal_soft_switch			),
+		.dram_mode						( w_dram_mode						)
 	);
 
 	// --------------------------------------------------------------------
@@ -1026,6 +1031,7 @@ module fpga_msxtr_cpu_stack2 (
 		.slot_secondary3				( w_secondary_slot3					),
 		.dos_bank						( w_dos_bank						),
 		.slot1_rom_mode				( w_slot1_rom_mode			),
+		.dram_mode						( w_dram_mode						),
 		.cpu_rom0_cs					( w_cpu_rom0_cs						),
 		.cpu_slot12_cs					( w_cpu_slot12_cs					),
 		.cpu_flash_cs					( w_cpu_flash_cs					)
@@ -1052,7 +1058,10 @@ module fpga_msxtr_cpu_stack2 (
 		.bootrom_en						( 1'b0								),
 	`endif
 		.primary_slot					( w_primary_slot					),
+		.secondary_slot0				( w_secondary_slot0					),
 		.secondary_slot3				( w_secondary_slot3					),
+		.dram_mode						( w_dram_mode						),
+		.mapper_write_protect			( w_mapper_write_protect			),
 		.dos_bank						( w_dos_bank						),
 		.device_ppi_rdata				( w_device_ppi_rdata				),
 		.device_ppi_rdata_en			( w_device_ppi_rdata_en				),
@@ -1118,6 +1127,8 @@ module fpga_msxtr_cpu_stack2 (
 		.access_secondary_slot3			( w_access_secondary_slot3			),
 		.slot3_0_selected				( w_slot3_0_selected				),
 		.slot3_3_selected				( w_slot3_3_selected				),
+		.dram_rom_selected				( w_dram_rom_selected				),
+		.dram_rom_index					( w_dram_rom_index					),
 		.secondary_cs					( w_device_secondary_cs				),
 		.ssram_active					( w_device_ssram_active				),
 		.device_rdata					( w_peripheral_rdata				),
@@ -1345,9 +1356,14 @@ module fpga_msxtr_cpu_stack2 (
 	//	Serial SRAM
 	//		000000h-3FFFFFh: SLOT#3-0 (address mapped by memory_mapper)
 	//		400000h-7FFFFFh: SLOT#3-3 (address mapped by panasonic_mapper)
+	//	S1990 DRAM mode: the last 4 segments (FCh-FFh, 3F0000h-3FFFFFh) hold
+	//	the copies of MAIN-ROM, SUB-ROM and KanjiDriver (lower). They replace
+	//	SLOT#0-0 page0/1 and SLOT#3-1 page0/1, and are write protected.
 	// --------------------------------------------------------------------
-	assign w_ssram_address	= w_slot3_3_selected ? { 1'b1, w_panasonic_bank, w_device_address[12:0] } :
-							                       { 1'b0, w_mapper_segment, w_device_address[13:0] };
+	assign w_mapper_write_protect	= w_dram_mode && ( w_mapper_segment[7:2] == 6'b111111 );
+	assign w_ssram_address	= w_slot3_3_selected	? { 1'b1, w_panasonic_bank, w_device_address[12:0] } :
+							  w_dram_rom_selected	? { 1'b0, 6'b111111, w_dram_rom_index, w_device_address[13:0] } :
+							                          { 1'b0, w_mapper_segment, w_device_address[13:0] };
 
 	r800_cache u_r800_cache (
 		.reset_n						( ff_ssram_reset_n					),

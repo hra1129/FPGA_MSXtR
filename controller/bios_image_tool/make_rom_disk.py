@@ -10,7 +10,8 @@ ROM (slot33.rom offset 200000h).  Sector N is at image offset N * 512.
 Format: 512 bytes/sector, 4096 sectors, 2 sectors/cluster, 1 reserved
 sector, 2 FATs, 112 root entries, media F8h, MSX-DOS2 boot sector
 (VOL_ID).  Unused data area is filled with FFh.
-File names are converted to upper case and must fit 8.3.
+File names are converted to upper case and must fit 8.3.  Kanji and
+half-width katakana are stored as Shift_JIS (2 / 1 bytes per character).
 
 The disk ROM driver (disk_driver/driver.asm, rom_dpb) has this geometry
 hard-coded as the DPB of drive C:.  Change both together.
@@ -65,15 +66,39 @@ class DiskFull( Exception ):
 	pass
 
 
+def encode_part( part, name ):
+	"""ASCII (upper case), half-width katakana and kanji -> Shift_JIS bytes."""
+	encoded = b""
+	for ch in part:
+		if ch.isascii():
+			ch = ch.upper()
+			if ch not in VALID_CHARS:
+				raise ValueError( f"invalid 8.3 file name: {name}" )
+			encoded += ch.encode( "ascii" )
+			continue
+		try:
+			code = ch.encode( "cp932" )
+		except UnicodeEncodeError:
+			raise ValueError( f"no Shift_JIS code for '{ch}': {name}" ) from None
+		if len( code ) == 1 and not 0xA1 <= code[ 0 ] <= 0xDF:
+			raise ValueError( f"invalid 8.3 file name: {name}" )
+		encoded += code
+	return encoded
+
+
 def short_name( name ):
-	upper = name.upper()
-	if "." in upper:
-		base, ext = upper.rsplit( ".", 1 )
+	if "." in name:
+		base, ext = name.rsplit( ".", 1 )
 	else:
-		base, ext = upper, ""
-	if not base or len( base ) > 8 or len( ext ) > 3 or not set( base + ext ) <= VALID_CHARS:
+		base, ext = name, ""
+	base = encode_part( base, name )
+	ext = encode_part( ext, name )
+	if not base or len( base ) > 8 or len( ext ) > 3:
 		raise ValueError( f"invalid 8.3 file name: {name}" )
-	return base.ljust( 8 ).encode( "ascii" ) + ext.ljust( 3 ).encode( "ascii" )
+	name11 = base.ljust( 8 ) + ext.ljust( 3 )
+	if name11[ 0 ] == 0xE5:
+		name11 = b"\x05" + name11[ 1: ]				# E5h means a deleted entry
+	return name11
 
 
 def fat_time( path ):

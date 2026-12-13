@@ -2765,3 +2765,31 @@ disk2=yyyy2
   - 8 キーで内蔵ソフトスイッチの ON/OFF を切り替える（config.ini には書き戻さない）。ROM Disk に反映されるのは次の MSX リセットから。
 - s2026/test_001 の R#5 読み出しタスクが 1 クロック遅れてサンプルしていたので直した。
 - 結果：disk_if/test_001 PASS 98 / FAIL 0、ssram/test_003（新規）PASS、s2026/test_001 の R#5 確認 PASS（ほかの 16 件の FAIL は以前からあるもの）、test_007・test_008 Errors 0、kanji_rom/test_002・panasonic_mapper/test_001・cr800/test_001 PASS、test_driver.py（dos2 / dos1）PASS、Pico ビルド成功。GOWIN の合成・PnR と実機確認はまだ。
+
+## 2026-12-13 S1990 DRAM モード（R#6 bit6）
+
+- S1990 R#6 bit6（0 = DRAM モード、リセット時は 1 = ROM モード）を実装した。DRAM モードでは MapperRAM の最上位 4 セグメントが内蔵 ROM の代わりに見える（openMSX と同じ割り当て）。
+  - SLOT#0-0 page0 / page1（MAIN-ROM）= セグメント FCh / FDh（SSRAM 3F0000h / 3F4000h）
+  - SLOT#3-1 page0（SUB-ROM）/ page1（漢字ドライバー前半）= セグメント FEh / FFh（SSRAM 3F8000h / 3FC000h）
+  - SLOT#3-1 page2（漢字ドライバー後半）は DRAM モードでも Flash のまま。
+  - DRAM モード中は、上記 ROM ページへの書き込みと、MapperRAM 経由のセグメント FCh〜FFh への書き込みを捨てる（ready は返す）。書き込み保護は openMSX に合わせたもので、実機では未確認。
+  - BIOS は ROM の内容を最上位 4 セグメントにコピーしてから DRAM モード（CHGCPU 82h）に切り替えるので、BIOS 側の変更は不要。
+- 変更点：`s2026_register` / `s2026` に `dram_mode` 出力を追加した。`msx_slot` は DRAM モード中、上記 4 ページの外部 Flash を選択しない。`address_decode` は DRAM モードの ROM ページを `ssram_cs` に含め、書き込み保護を行う。トップは SSRAM アドレスを {0, 111111b, slot3_1, A14, A13:0} にする。
+- R800 が SSRAM 上の命令で R#6 に書くとハングする不具合を直した（`cr800_inst`）。CPU を切り替えるとき（同じ CPU へ切り替える場合も含む）、R800 は M1 の T1 で停止する。この時点で命令フェッチの読み出し要求はすでに出ており、停止中に r800_cache が応答しても取り込まず、bus_valid も下げなかった。そのため r800_cache が c_release で止まっていた。停止中に応答が来たら要求を取り下げ、再開後の CY_CLASSIFY1 で出し直すようにした。DRAM モードでは BIOS の CHGCPU 自体が SSRAM 上で動くため、この修正が必要。
+- 新規 test_011（`run.bat z80` / `run.bat r800`）：ROM モードでセグメント FCh〜FFh に値を書き、DRAM モードで 4 ページの読み出し、書き込み保護、ほかのセグメントへの書き込みを確認する。ROM モードに戻したら Flash が見えること、FCh にまた書き込めることを確認する。
+- 結果：test_011 は Z80 / R800 とも OK。test_007（switches=8）・test_008・test_009・test_010 は OK。cr800/test_001〜003 は PASS。msx_slot/test_001 と s2026/test_001 の FAIL は変更前と同じ（以前からあるもの）。dos_mapper/test_001 は FDC 時代の古いテストで、以前から動かない。GOWIN の合成と実機確認はまだ。
+
+## 2026-12-13 MSX-View v1.3 と ROM Disk の日本語ファイル名
+
+- FS-A1GT の ROM Disk にある MSX-View を MSXtR で動かす v1.3 を作った（`MSX-VIEW` フォルダー、`make_view_1_3.bat` で `a1gt_view` から `patched` を作る）。原本と生成物は配布禁止のため Git 管理外。詳細は MSX-VIEW/README.md。
+  - SLOT#3-3（Panasonic mapper）は使わず、標準の MapperRAM と DOS2 のマッパーサポートルーチンで動かす。カーネル（msxview.mv）のバンク切り替えを PUT_P2 / GET_P2 に置き換え、共有ワーク 9844h〜9FFFh をページ 3（CF44h〜D6FFh）に移した。
+  - ローダー（view.com）は新しく書いた。11 セグメントを確保し、TPA 上端が D800h 以上必要。MSXDOS2.SYS 2.30 では TPA 上端が足りない（MSXtR で D406h）。2.40（DB06h）なら動く。
+  - 起動時に V9968 のコマンド高速モードを有効にし、終了時に元に戻す。
+  - 版数表示を 1.30 にした（カーネル関数 0173h の戻り値を 0131h にする。VSHELL は 1 を引いて表示する）。
+  - 16x16 → 12x12 のフォント縮小を、グリフに合わせて OR でまとめる列・行を選ぶ方式（tools/font12.asm）に変えた。詰め表示（メニューなど）で文字の左端が欠けないように、横方向は元の縮小表で求めた余白の内側に収める。文字幅は元と同じ。
+  - 実機で VSHELL・TED の動作を確認した。
+- TED のローマ字入力（SHIFT+かな → 文字キー）でハングする件は、FreeJE（SLOT#3-3）の全角・半角変換（40h〜45h）の共通処理の不具合が原因だった。MSX_FreeJE 側で直し、bios/freeje_pna.rom と slot33.rom を作り直した（MSX_FreeJE の history.md を参照）。実機で確認済み。
+- make_rom_disk.py：漢字と半角カタカナを含むファイル名・フォルダー名を、Shift_JIS（CP932）に変換して格納できるようにした。
+  - 英字だけを大文字にする。8.3 の長さはバイト数で判定する（漢字は 2 バイト）。
+  - 先頭バイトが E5h になる名前は、FAT の規則どおり 05h で格納する。
+  - 実機で変換できることを確認した。

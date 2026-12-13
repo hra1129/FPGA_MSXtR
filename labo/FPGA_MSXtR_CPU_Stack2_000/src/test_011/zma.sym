@@ -1,0 +1,10 @@
+BODY equ 0402bh
+BODY_DST equ 0d000h
+BODY_END equ 0417fh
+CHECK equ 04172h
+CHGCPU equ 0180h
+ENTRY equ 04010h
+E_COPY equ 0401dh
+FAIL equ 04176h
+PASS equ 04170h
+STOP equ 0417dh

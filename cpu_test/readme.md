@@ -164,6 +164,30 @@ z80test は 1 命令につき数千〜数万通りのレジスタ・フラグの
   MULUB / MULUW は R800 だけで計測する。
 - openMSX の FS-A1GT では、Z80 の値が理論値（M1 ウェイト込み）と一致することを確認済み。
 
+## BIOS 速度ベンチマーク（BIOS_BENCH.ROM）
+- 16KB の ROM。ビルドは `bios_bench_build.bat`（`bios_bench_ram.asm` → `bios_bench_ram.bin`、`bios_bench.asm` → `BIOS_BENCH.ROM`）。
+- MAIN-ROM / SUB-ROM のルーチンを呼んだときの 1 回あたりの時間（µs）とスコアを、Z80（CHGCPU 80h）/ R800 ROM モード（81h）/ R800 DRAM モード（82h）の 3 通りで表示する。turbo R 以外の機種では Z80 だけ測る。
+  - DRAM モードの効果は MAIN-ROM / SUB-ROM のコードを実行するときにしか出ないため、CPU_BENCH.ROM とは別に用意した。
+- 計測本体は C000h（RAM）にコピーして実行する。ページ 1 は MAIN-ROM に切り替え、BASIC 実行中と同じ状態にする。計測中は VDP の割り込みを止める（EI するルーチンがあるため）。
+- 項目ごとにルーチンを COUNT 回呼び、1 回ごとにシステムタイマー（E6h/E7h、3.911µs）の差を積算する。空のルーチンを呼んだ時間を引いて 1 回あたりに換算する。
+  - DECADD / DECMUL / DECDIV / SIN / SQR / EXP / LOG: Math-pack（倍精度）。
+  - FOUT: 倍精度の値を文字列にする。
+  - RDSLT x8: SUB-ROM のスロットの 4000h を RDSLT で 8 回読む。
+  - REDCLK x4: EXTROM 経由で SUB-ROM の REDCLK を 4 回呼ぶ。
+  - FILVRM 256: VRAM 3000h〜30FFh（SCREEN 0 では未使用）を埋める。
+- SCORE = 基準時間 ÷ 測定時間 × 100。基準は FS-A1GT の Z80 モード（= 100）。TOTAL は全項目のスコアの平均。
+  基準値は `bios_bench_ref.asm` にあり、openMSX の FS-A1GT で測った値（µs × 10）を入れている。実機 GT の値に置き換える場合は、Z80[us] の値を 10 倍して書き換える。
+- 演算結果（DAC など）を Z80 の結果と比べ、違えばスコアの右に `!` を出す。DRAM モードのコピーの不良などを検出できる。
+- 起動直後に `SIN(0.5) =` を表示し、Math-pack を正しく呼べていることを確認できる。
+- openMSX の FS-A1GT での結果は `bios_bench_A1GT.png`（TOTAL: R800 ROM 279、R800 DRAM 297）。
+- 実機 GT と MSXtR の比較手順:
+  1. 同じ `BIOS_BENCH.ROM` を両方の機械で、ほかのカートリッジや SD を挿さずに起動し、3 モードの表を写真に撮る。
+  2. 基準値は両方で同じなので、スコアをそのまま比べられる。比 = MSXtR のスコア ÷ GT のスコアとし、1 より大きければ MSXtR のほうが速い。
+     ROM モードと DRAM モードの差は、同じ機械の R800 DRAM のスコア ÷ R800 ROM のスコアで見る。
+  3. 基準を実機 GT にしたい場合は、GT の Z80[us] を 10 倍して `bios_bench_ref.asm` に書き、`bios_bench_build.bat` でビルドし直す。
+     この場合は、MSXtR も再ビルドした ROM で測り直す（基準が違う ROM どうしのスコアは比べられない）。
+  4. `!` が出た項目は、演算結果が Z80 と違う。速度を比べる前に原因を調べる。
+
 ## Z80 の扱い
 - SCF/CCF の X/Y は（Q レジスタ依存のため）比較しない。
 - OUT (C),0 は CMOS Z80（turbo R の T9769 内蔵）の動作として FFh の出力を期待する。
