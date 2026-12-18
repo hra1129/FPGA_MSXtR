@@ -4160,6 +4160,16 @@
 		)
 		(uuid "2dca366c-ef96-4deb-98ad-9cfa53dbeb72")
 	)
+	(text "74HCT07: C49188195"
+		(exclude_from_sim no)
+		(at 203.962 122.936 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+		(uuid "6688c7fa-d2b0-4cfe-af6f-dae7866691de")
+	)
 	(text "LEDは、赤・緑を想定して R=2K。\n青・白に変えるなら R=1K にすること。"
 		(exclude_from_sim no)
 		(at 160.274 21.844 0)
@@ -4179,6 +4189,16 @@
 			)
 		)
 		(uuid "7607b5ce-d369-4a27-8124-7cca65696eba")
+	)
+	(text "74HCT04PWR: C131695"
+		(exclude_from_sim no)
+		(at 34.29 184.15 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+		)
+		(uuid "c15e0ae5-12e2-40b5-9c5f-7e8dbe9f7d2e")
 	)
 	(text "電源LED\n高速モードLED\nSDカードアクセスLED\nかなLED\nCAPS-LED\n連射LED\nMENU-LED"
 		(exclude_from_sim no)
@@ -5230,6 +5250,16 @@
 	)
 	(wire
 		(pts
+			(xy 269.24 148.59) (xy 275.59 148.59)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "2aa32936-d2d2-4a54-9cdb-aac7603a5362")
+	)
+	(wire
+		(pts
 			(xy 334.01 114.3) (xy 355.6 114.3)
 		)
 		(stroke
@@ -5250,7 +5280,7 @@
 	)
 	(wire
 		(pts
-			(xy 177.8 148.59) (xy 181.61 148.59)
+			(xy 176.53 148.59) (xy 181.61 148.59)
 		)
 		(stroke
 			(width 0)
@@ -5360,7 +5390,7 @@
 	)
 	(wire
 		(pts
-			(xy 264.16 118.11) (xy 259.08 118.11)
+			(xy 265.43 118.11) (xy 259.08 118.11)
 		)
 		(stroke
 			(width 0)
@@ -6620,7 +6650,7 @@
 	)
 	(wire
 		(pts
-			(xy 201.93 118.11) (xy 196.85 118.11)
+			(xy 203.2 118.11) (xy 196.85 118.11)
 		)
 		(stroke
 			(width 0)
@@ -6917,16 +6947,6 @@
 			(type default)
 		)
 		(uuid "e0db0f92-fee3-4e57-96fb-46ea203d3744")
-	)
-	(wire
-		(pts
-			(xy 275.59 148.59) (xy 269.24 148.59)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "e122f129-dabb-4b53-960e-5e41c380c0d2")
 	)
 	(wire
 		(pts
@@ -7246,6 +7266,50 @@
 			)
 		)
 	)
+	(global_label "J1_6"
+		(shape output)
+		(at 203.2 118.11 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "18b00b0a-a66b-43a9-98b0-c6cc5aa84519")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 210.5394 118.11 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+				(hide yes)
+			)
+		)
+	)
+	(global_label "VA3"
+		(shape input)
+		(at 176.53 148.59 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "19555468-0d56-4fa8-873d-e20e000c4787")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 170.1581 148.59 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+				(hide yes)
+			)
+		)
+	)
 	(global_label "{slash}VA5"
 		(shape input)
 		(at 78.74 147.32 180)
@@ -7347,50 +7411,6 @@
 		(uuid "33603775-206f-4b28-8b31-7c76eca799ad")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 114.3824 81.28 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-				(hide yes)
-			)
-		)
-	)
-	(global_label "J1_7"
-		(shape output)
-		(at 213.36 148.59 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "363c007c-9399-4218-82ad-c3ae7516c84d")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 220.6994 148.59 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-				(hide yes)
-			)
-		)
-	)
-	(global_label "J1_6"
-		(shape output)
-		(at 201.93 118.11 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "3985a09f-12ae-4c4c-8b00-4d19b53173fa")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 209.2694 118.11 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -7576,28 +7596,6 @@
 			)
 		)
 	)
-	(global_label "VA2"
-		(shape input)
-		(at 229.87 118.11 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "5e52ecbe-d0b1-4fff-8ce2-03fd21b16c42")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 223.4981 118.11 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-				(hide yes)
-			)
-		)
-	)
 	(global_label "J2_R"
 		(shape input)
 		(at 20.32 53.34 180)
@@ -7616,6 +7614,28 @@
 					(size 1.27 1.27)
 				)
 				(justify right)
+				(hide yes)
+			)
+		)
+	)
+	(global_label "J2_6"
+		(shape output)
+		(at 275.59 148.59 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "6809e534-e147-4d72-984e-6198d5e32488")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 282.9294 148.59 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
 				(hide yes)
 			)
 		)
@@ -7884,6 +7904,28 @@
 			)
 		)
 	)
+	(global_label "VA1"
+		(shape input)
+		(at 229.87 118.11 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "9c334bd1-0409-4b8f-8f67-6a44d0f7a693")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 223.4981 118.11 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+				(hide yes)
+			)
+		)
+	)
 	(global_label "J1_8"
 		(shape output)
 		(at 87.63 124.46 0)
@@ -7928,6 +7970,28 @@
 			)
 		)
 	)
+	(global_label "VA2"
+		(shape input)
+		(at 240.03 148.59 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "a55290d5-eb78-4cc6-87a5-5ff55b42c2f9")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 233.6581 148.59 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+				(hide yes)
+			)
+		)
+	)
 	(global_label "J2_6"
 		(shape bidirectional)
 		(at 289.56 72.39 0)
@@ -7963,6 +8027,28 @@
 		(uuid "a9690564-c140-4761-879c-74351d470900")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 133.6305 90.17 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify right)
+				(hide yes)
+			)
+		)
+	)
+	(global_label "VA0"
+		(shape input)
+		(at 167.64 118.11 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "a99ce182-b3c4-4464-9427-b4d6b147e994")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 161.2681 118.11 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8034,6 +8120,28 @@
 					(size 1.27 1.27)
 				)
 				(justify right)
+				(hide yes)
+			)
+		)
+	)
+	(global_label "J1_7"
+		(shape output)
+		(at 265.43 118.11 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "bd2c0edf-881a-410e-b9cd-8d32d7849937")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 272.7694 118.11 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
 				(hide yes)
 			)
 		)
@@ -8126,28 +8234,6 @@
 			)
 		)
 	)
-	(global_label "VA0"
-		(shape input)
-		(at 167.64 118.11 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "d09bd37b-7f3b-49f7-87e7-644bbeda34a4")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 161.2681 118.11 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-				(hide yes)
-			)
-		)
-	)
 	(global_label "J2_R"
 		(shape output)
 		(at 289.56 69.85 0)
@@ -8232,28 +8318,6 @@
 					(size 1.27 1.27)
 				)
 				(justify right)
-				(hide yes)
-			)
-		)
-	)
-	(global_label "J2_6"
-		(shape output)
-		(at 264.16 118.11 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "e2f1ba5b-8006-4e74-95cc-c275c4ac07c8")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 271.4994 118.11 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
 				(hide yes)
 			)
 		)
@@ -8390,28 +8454,6 @@
 			)
 		)
 	)
-	(global_label "VA1"
-		(shape input)
-		(at 177.8 148.59 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "ee906c19-4228-4775-a822-0f02bb96dab8")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 171.4281 148.59 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-				(hide yes)
-			)
-		)
-	)
 	(global_label "J2_L"
 		(shape output)
 		(at 194.31 69.85 180)
@@ -8434,28 +8476,6 @@
 			)
 		)
 	)
-	(global_label "J2_7"
-		(shape output)
-		(at 275.59 148.59 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "f16ed3ef-58e2-4053-83f0-a3831e106eb5")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 282.9294 148.59 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-				(hide yes)
-			)
-		)
-	)
 	(global_label "I2C_SCL"
 		(shape input)
 		(at 106.68 66.04 0)
@@ -8474,28 +8494,6 @@
 					(size 1.27 1.27)
 				)
 				(justify left)
-				(hide yes)
-			)
-		)
-	)
-	(global_label "VA3"
-		(shape input)
-		(at 240.03 148.59 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "f7b0fb8d-b979-4a44-bddf-54270d4b2b24")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 233.6581 148.59 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
 				(hide yes)
 			)
 		)
@@ -8535,6 +8533,28 @@
 		(uuid "fa17937b-d77c-47a1-a54a-6d36f2c1d72a")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 119.3413 48.26 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+				(hide yes)
+			)
+		)
+	)
+	(global_label "J2_7"
+		(shape output)
+		(at 213.36 148.59 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "fbb80772-99fe-42f2-a570-a0d08865b833")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 220.6994 148.59 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -8955,7 +8975,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 201.93 42.418 90)
 			(effects
 				(font
@@ -8975,6 +8995,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 201.93 40.64 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25076"
+			(at 201.93 40.64 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/25819-0402WGF1000TCE/C25076"
+			(at 201.93 40.64 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -9023,7 +9061,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm"
 			(at 184.15 118.11 0)
 			(effects
 				(font
@@ -9042,6 +9080,24 @@
 			)
 		)
 		(property "Description" ""
+			(at 184.15 118.11 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C49188195"
+			(at 184.15 118.11 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/50074-CL32A107MQVNNNE/C49188195"
 			(at 184.15 118.11 0)
 			(effects
 				(font
@@ -9259,7 +9315,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 161.29 33.02 0)
 			(effects
 				(font
@@ -9287,6 +9343,24 @@
 			)
 		)
 		(property "Sim.Pins" "1=K 2=A"
+			(at 161.29 33.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C688883"
+			(at 161.29 33.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/TUOZHAN-TZ_P2_0805GTCS2_08T/C688883"
 			(at 161.29 33.02 0)
 			(effects
 				(font
@@ -9338,7 +9412,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 267.462 33.02 90)
 			(effects
 				(font
@@ -9357,6 +9431,24 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 269.24 33.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25940"
+			(at 269.24 33.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/26683-0402WGJ0472TCE/C25940"
 			(at 269.24 33.02 0)
 			(effects
 				(font
@@ -9406,7 +9498,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 161.29 55.88 0)
 			(effects
 				(font
@@ -9434,6 +9526,24 @@
 			)
 		)
 		(property "Sim.Pins" "1=K 2=A"
+			(at 161.29 55.88 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C688883"
+			(at 161.29 55.88 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/TUOZHAN-TZ_P2_0805GTCS2_08T/C688883"
 			(at 161.29 55.88 0)
 			(effects
 				(font
@@ -9483,7 +9593,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 283.21 44.958 90)
 			(effects
 				(font
@@ -9503,6 +9613,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 283.21 43.18 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25076"
+			(at 283.21 43.18 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/25819-0402WGF1000TCE/C25076"
+			(at 283.21 43.18 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -9815,7 +9943,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 201.93 69.088 90)
 			(effects
 				(font
@@ -9835,6 +9963,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 201.93 67.31 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25076"
+			(at 201.93 67.31 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/25819-0402WGF1000TCE/C25076"
+			(at 201.93 67.31 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -9883,7 +10029,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 161.29 78.74 0)
 			(effects
 				(font
@@ -9911,6 +10057,24 @@
 			)
 		)
 		(property "Sim.Pins" "1=K 2=A"
+			(at 161.29 78.74 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C688883"
+			(at 161.29 78.74 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/TUOZHAN-TZ_P2_0805GTCS2_08T/C688883"
 			(at 161.29 78.74 0)
 			(effects
 				(font
@@ -9960,7 +10124,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 279.4 69.088 90)
 			(effects
 				(font
@@ -9980,6 +10144,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 279.4 67.31 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25076"
+			(at 279.4 67.31 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/25819-0402WGF1000TCE/C25076"
+			(at 279.4 67.31 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10028,7 +10210,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 201.93 50.038 90)
 			(effects
 				(font
@@ -10048,6 +10230,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 201.93 48.26 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25076"
+			(at 201.93 48.26 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/25819-0402WGF1000TCE/C25076"
+			(at 201.93 48.26 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10314,7 +10514,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 168.91 34.798 90)
 			(effects
 				(font
@@ -10334,6 +10534,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 168.91 33.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25552"
+			(at 168.91 33.02 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/26295-0402WGJ0202TCE/C25552"
+			(at 168.91 33.02 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10448,7 +10666,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 161.29 90.17 0)
 			(effects
 				(font
@@ -10476,6 +10694,24 @@
 			)
 		)
 		(property "Sim.Pins" "1=K 2=A"
+			(at 161.29 90.17 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C688883"
+			(at 161.29 90.17 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/TUOZHAN-TZ_P2_0805GTCS2_08T/C688883"
 			(at 161.29 90.17 0)
 			(effects
 				(font
@@ -10525,7 +10761,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 279.4 47.498 90)
 			(effects
 				(font
@@ -10545,6 +10781,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 279.4 45.72 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25076"
+			(at 279.4 45.72 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/25819-0402WGF1000TCE/C25076"
+			(at 279.4 45.72 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10593,7 +10847,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm"
 			(at 161.29 180.34 0)
 			(effects
 				(font
@@ -10612,6 +10866,24 @@
 			)
 		)
 		(property "Description" ""
+			(at 161.29 180.34 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C49188195"
+			(at 161.29 180.34 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/50074-CL32A107MQVNNNE/C49188195"
 			(at 161.29 180.34 0)
 			(effects
 				(font
@@ -10699,7 +10971,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 267.462 59.69 90)
 			(effects
 				(font
@@ -10718,6 +10990,24 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 269.24 59.69 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25940"
+			(at 269.24 59.69 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/26683-0402WGJ0472TCE/C25940"
 			(at 269.24 59.69 0)
 			(effects
 				(font
@@ -10767,7 +11057,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 205.74 71.628 90)
 			(effects
 				(font
@@ -10787,6 +11077,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 205.74 69.85 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25076"
+			(at 205.74 69.85 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/25819-0402WGF1000TCE/C25076"
+			(at 205.74 69.85 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -10837,7 +11145,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 259.842 59.69 90)
 			(effects
 				(font
@@ -10856,6 +11164,24 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 261.62 59.69 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25940"
+			(at 261.62 59.69 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/26683-0402WGJ0472TCE/C25940"
 			(at 261.62 59.69 0)
 			(effects
 				(font
@@ -11105,7 +11431,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 252.222 33.02 90)
 			(effects
 				(font
@@ -11124,6 +11450,24 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 254 33.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25940"
+			(at 254 33.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/26683-0402WGJ0472TCE/C25940"
 			(at 254 33.02 0)
 			(effects
 				(font
@@ -11173,7 +11517,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 161.29 67.31 0)
 			(effects
 				(font
@@ -11201,6 +11545,24 @@
 			)
 		)
 		(property "Sim.Pins" "1=K 2=A"
+			(at 161.29 67.31 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C688883"
+			(at 161.29 67.31 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/TUOZHAN-TZ_P2_0805GTCS2_08T/C688883"
 			(at 161.29 67.31 0)
 			(effects
 				(font
@@ -11250,7 +11612,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 168.91 46.228 90)
 			(effects
 				(font
@@ -11270,6 +11632,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 168.91 44.45 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25552"
+			(at 168.91 44.45 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/26295-0402WGJ0202TCE/C25552"
+			(at 168.91 44.45 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -11320,7 +11700,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 22.5552 123.19 0)
 			(effects
 				(font
@@ -11339,6 +11719,24 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 21.59 119.38 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C1525"
+			(at 21.59 119.38 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/1877-CL05B104KO5NNNC/C1525"
 			(at 21.59 119.38 0)
 			(effects
 				(font
@@ -11520,7 +11918,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 161.29 44.45 0)
 			(effects
 				(font
@@ -11548,6 +11946,24 @@
 			)
 		)
 		(property "Sim.Pins" "1=K 2=A"
+			(at 161.29 44.45 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C688883"
+			(at 161.29 44.45 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/TUOZHAN-TZ_P2_0805GTCS2_08T/C688883"
 			(at 161.29 44.45 0)
 			(effects
 				(font
@@ -11663,7 +12079,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 168.91 103.378 90)
 			(effects
 				(font
@@ -11683,6 +12099,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 168.91 101.6 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25552"
+			(at 168.91 101.6 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/26295-0402WGJ0202TCE/C25552"
+			(at 168.91 101.6 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -11731,7 +12165,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Package_SO:TSSOP-14_4.4x5mm_P0.65mm"
 			(at 68.58 124.46 0)
 			(effects
 				(font
@@ -11750,6 +12184,24 @@
 			)
 		)
 		(property "Description" ""
+			(at 68.58 124.46 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C131695"
+			(at 68.58 124.46 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/50074-CL32A107MQVNNNE/C131695"
 			(at 68.58 124.46 0)
 			(effects
 				(font
@@ -11967,7 +12419,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 201.93 76.708 90)
 			(effects
 				(font
@@ -11987,6 +12439,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 201.93 74.93 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25076"
+			(at 201.93 74.93 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/25819-0402WGF1000TCE/C25076"
+			(at 201.93 74.93 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12101,7 +12571,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 279.4 74.168 90)
 			(effects
 				(font
@@ -12121,6 +12591,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 279.4 72.39 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25076"
+			(at 279.4 72.39 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/25819-0402WGF1000TCE/C25076"
+			(at 279.4 72.39 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12169,7 +12657,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 283.21 76.708 90)
 			(effects
 				(font
@@ -12189,6 +12677,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 283.21 74.93 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25076"
+			(at 283.21 74.93 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/25819-0402WGF1000TCE/C25076"
+			(at 283.21 74.93 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12303,7 +12809,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "My Parts:RPi_Pico_SMD_TH"
 			(at 58.42 57.15 0)
 			(effects
 				(font
@@ -12617,7 +13123,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Package_SO:TSSOP-14_4.4x5mm_P0.65mm"
 			(at 48.26 163.83 0)
 			(effects
 				(font
@@ -12636,6 +13142,24 @@
 			)
 		)
 		(property "Description" ""
+			(at 48.26 163.83 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C131695"
+			(at 48.26 163.83 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/50074-CL32A107MQVNNNE/C131695"
 			(at 48.26 163.83 0)
 			(effects
 				(font
@@ -12721,7 +13245,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 205.74 44.958 90)
 			(effects
 				(font
@@ -12741,6 +13265,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 205.74 43.18 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25076"
+			(at 205.74 43.18 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/25819-0402WGF1000TCE/C25076"
+			(at 205.74 43.18 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -12791,7 +13333,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 223.012 33.02 90)
 			(effects
 				(font
@@ -12810,6 +13352,24 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 224.79 33.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25940"
+			(at 224.79 33.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/26683-0402WGJ0472TCE/C25940"
 			(at 224.79 33.02 0)
 			(effects
 				(font
@@ -12991,7 +13551,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Package_SO:TSSOP-14_4.4x5mm_P0.65mm"
 			(at 102.87 180.34 0)
 			(effects
 				(font
@@ -13010,6 +13570,24 @@
 			)
 		)
 		(property "Description" ""
+			(at 102.87 180.34 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C131695"
+			(at 102.87 180.34 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/50074-CL32A107MQVNNNE/C131695"
 			(at 102.87 180.34 0)
 			(effects
 				(font
@@ -13163,7 +13741,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 215.392 59.69 90)
 			(effects
 				(font
@@ -13182,6 +13760,24 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 217.17 59.69 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25940"
+			(at 217.17 59.69 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/26683-0402WGJ0472TCE/C25940"
 			(at 217.17 59.69 0)
 			(effects
 				(font
@@ -13365,7 +13961,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 223.012 59.69 90)
 			(effects
 				(font
@@ -13384,6 +13980,24 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 224.79 59.69 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25940"
+			(at 224.79 59.69 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/26683-0402WGJ0472TCE/C25940"
 			(at 224.79 59.69 0)
 			(effects
 				(font
@@ -13433,7 +14047,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Package_SO:TSSOP-14_4.4x5mm_P0.65mm"
 			(at 64.77 180.34 0)
 			(effects
 				(font
@@ -13452,6 +14066,24 @@
 			)
 		)
 		(property "Description" ""
+			(at 64.77 180.34 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C131695"
+			(at 64.77 180.34 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/50074-CL32A107MQVNNNE/C131695"
 			(at 64.77 180.34 0)
 			(effects
 				(font
@@ -13539,7 +14171,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 216.8652 110.49 0)
 			(effects
 				(font
@@ -13558,6 +14190,24 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
+			(at 215.9 106.68 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C1525"
+			(at 215.9 106.68 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/1877-CL05B104KO5NNNC/C1525"
 			(at 215.9 106.68 0)
 			(effects
 				(font
@@ -13609,7 +14259,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 252.222 59.69 90)
 			(effects
 				(font
@@ -13628,6 +14278,24 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 254 59.69 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25940"
+			(at 254 59.69 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/26683-0402WGJ0472TCE/C25940"
 			(at 254 59.69 0)
 			(effects
 				(font
@@ -13677,7 +14345,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Package_SO:TSSOP-14_4.4x5mm_P0.65mm"
 			(at 95.25 147.32 0)
 			(effects
 				(font
@@ -13696,6 +14364,24 @@
 			)
 		)
 		(property "Description" ""
+			(at 95.25 147.32 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C131695"
+			(at 95.25 147.32 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/50074-CL32A107MQVNNNE/C131695"
 			(at 95.25 147.32 0)
 			(effects
 				(font
@@ -14047,7 +14733,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 207.772 33.02 90)
 			(effects
 				(font
@@ -14066,6 +14752,24 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 209.55 33.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25940"
+			(at 209.55 33.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/26683-0402WGJ0472TCE/C25940"
 			(at 209.55 33.02 0)
 			(effects
 				(font
@@ -14115,7 +14819,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 168.91 91.948 90)
 			(effects
 				(font
@@ -14135,6 +14839,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 168.91 90.17 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25552"
+			(at 168.91 90.17 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/26295-0402WGJ0202TCE/C25552"
+			(at 168.91 90.17 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -14315,7 +15037,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 283.21 50.038 90)
 			(effects
 				(font
@@ -14335,6 +15057,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 283.21 48.26 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25076"
+			(at 283.21 48.26 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/25819-0402WGF1000TCE/C25076"
+			(at 283.21 48.26 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -14515,7 +15255,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm"
 			(at 246.38 118.11 0)
 			(effects
 				(font
@@ -14534,6 +15274,24 @@
 			)
 		)
 		(property "Description" ""
+			(at 246.38 118.11 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C49188195"
+			(at 246.38 118.11 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/50074-CL32A107MQVNNNE/C49188195"
 			(at 246.38 118.11 0)
 			(effects
 				(font
@@ -14687,7 +15445,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 259.842 33.02 90)
 			(effects
 				(font
@@ -14706,6 +15464,24 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 261.62 33.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25940"
+			(at 261.62 33.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/26683-0402WGJ0472TCE/C25940"
 			(at 261.62 33.02 0)
 			(effects
 				(font
@@ -14755,7 +15531,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 279.4 42.418 90)
 			(effects
 				(font
@@ -14775,6 +15551,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 279.4 40.64 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25076"
+			(at 279.4 40.64 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/25819-0402WGF1000TCE/C25076"
+			(at 279.4 40.64 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -14823,7 +15617,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 283.21 71.628 90)
 			(effects
 				(font
@@ -14843,6 +15637,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 283.21 69.85 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25076"
+			(at 283.21 69.85 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/25819-0402WGF1000TCE/C25076"
+			(at 283.21 69.85 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -14957,7 +15769,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Package_SO:TSSOP-14_4.4x5mm_P0.65mm"
 			(at 31.75 148.59 0)
 			(effects
 				(font
@@ -14976,6 +15788,24 @@
 			)
 		)
 		(property "Description" ""
+			(at 31.75 148.59 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C131695"
+			(at 31.75 148.59 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/50074-CL32A107MQVNNNE/C131695"
 			(at 31.75 148.59 0)
 			(effects
 				(font
@@ -15061,7 +15891,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 168.91 57.658 90)
 			(effects
 				(font
@@ -15081,6 +15911,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 168.91 55.88 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25552"
+			(at 168.91 55.88 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/26295-0402WGJ0202TCE/C25552"
+			(at 168.91 55.88 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -15197,7 +16045,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 207.772 59.69 90)
 			(effects
 				(font
@@ -15216,6 +16064,24 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 209.55 59.69 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25940"
+			(at 209.55 59.69 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/26683-0402WGJ0472TCE/C25940"
 			(at 209.55 59.69 0)
 			(effects
 				(font
@@ -15265,7 +16131,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 168.91 80.518 90)
 			(effects
 				(font
@@ -15285,6 +16151,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 168.91 78.74 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25552"
+			(at 168.91 78.74 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/26295-0402WGJ0202TCE/C25552"
+			(at 168.91 78.74 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -15569,7 +16453,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 168.91 69.088 90)
 			(effects
 				(font
@@ -15589,6 +16473,24 @@
 		)
 		(property "Description" "Resistor"
 			(at 168.91 67.31 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25552"
+			(at 168.91 67.31 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/26295-0402WGJ0202TCE/C25552"
+			(at 168.91 67.31 90)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -15703,7 +16605,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "LED_SMD:LED_0805_2012Metric"
 			(at 161.29 101.6 0)
 			(effects
 				(font
@@ -15731,6 +16633,24 @@
 			)
 		)
 		(property "Sim.Pins" "1=K 2=A"
+			(at 161.29 101.6 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C688883"
+			(at 161.29 101.6 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/TUOZHAN-TZ_P2_0805GTCS2_08T/C688883"
 			(at 161.29 101.6 0)
 			(effects
 				(font
@@ -16121,7 +17041,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Connector_Dsub:DSUB-9_Pins_Horizontal_P2.77x2.54mm_EdgePinOffset9.40mm"
 			(at 242.57 72.39 0)
 			(effects
 				(font
@@ -16210,7 +17130,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Connector_Dsub:DSUB-9_Pins_Horizontal_P2.77x2.54mm_EdgePinOffset9.40mm"
 			(at 242.57 45.72 0)
 			(effects
 				(font
@@ -16365,7 +17285,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm"
 			(at 256.54 148.59 0)
 			(effects
 				(font
@@ -16384,6 +17304,24 @@
 			)
 		)
 		(property "Description" ""
+			(at 256.54 148.59 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C49188195"
+			(at 256.54 148.59 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/50074-CL32A107MQVNNNE/C49188195"
 			(at 256.54 148.59 0)
 			(effects
 				(font
@@ -16469,7 +17407,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm"
 			(at 194.31 148.59 0)
 			(effects
 				(font
@@ -16488,6 +17426,24 @@
 			)
 		)
 		(property "Description" ""
+			(at 194.31 148.59 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C49188195"
+			(at 194.31 148.59 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/50074-CL32A107MQVNNNE/C49188195"
 			(at 194.31 148.59 0)
 			(effects
 				(font
@@ -16639,7 +17595,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Package_SO:SOIC-14_3.9x8.7mm_P1.27mm"
 			(at 133.35 180.34 0)
 			(effects
 				(font
@@ -16658,6 +17614,24 @@
 			)
 		)
 		(property "Description" ""
+			(at 133.35 180.34 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C49188195"
+			(at 133.35 180.34 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/50074-CL32A107MQVNNNE/C49188195"
 			(at 133.35 180.34 0)
 			(effects
 				(font
@@ -16745,7 +17719,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 215.392 33.02 90)
 			(effects
 				(font
@@ -16764,6 +17738,24 @@
 			)
 		)
 		(property "Description" "Resistor"
+			(at 217.17 33.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "LCSC" "C25940"
+			(at 217.17 33.02 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Link" "https://jlcpcb.com/partdetail/26683-0402WGJ0472TCE/C25940"
 			(at 217.17 33.02 0)
 			(effects
 				(font
